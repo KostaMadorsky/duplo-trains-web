@@ -141,6 +141,8 @@ export class Train extends EventTarget {
     } catch (err) {
       this.state = 'idle';
       this.error = describe(err);
+      // Retrying can't fix a pairing the train refuses: wait for Connect after it's paired again.
+      this.pairingFailed = /^Pairing failed/.test(this.error);
       try { this.device.gatt.disconnect(); } catch { /* already gone */ }
       this._changed();
       this._scheduleRetry();
@@ -207,6 +209,7 @@ export class Train extends EventTarget {
   /** Drop the connection, if any, and connect again now. */
   async reconnect() {
     this._setKeep(true);
+    this.pairingFailed = false;
     if (this.needsPick) {
       this.dispatchEvent(new Event('pick', { bubbles: false }));
       return;
@@ -260,7 +263,7 @@ export class Train extends EventTarget {
   // While the train sleeps, wait for it to advertise again where the browser
   // can tell us (Chrome's watchAdvertisements); otherwise retry with backoff.
   async _scheduleRetry() {
-    if (this.needsPick) return;
+    if (this.needsPick || this.pairingFailed) return;
     if (!this.keepConnected || this.state !== 'idle' || this._disposed) return;
     if (this.device.watchAdvertisements && !this._noWatch) {
       if (this._watching) return;
@@ -287,7 +290,7 @@ export class Train extends EventTarget {
   }
 
   _advertised() {
-    if (this.keepConnected && this.state === 'idle') this.connect().catch(() => {});
+    if (this.keepConnected && this.state === 'idle' && !this.pairingFailed) this.connect().catch(() => {});
   }
 
   _stopWatching() {
