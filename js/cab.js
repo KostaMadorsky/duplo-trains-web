@@ -45,7 +45,7 @@ const HOLD_MS = 1500;    // ignore the train's reports this long after a local c
 
 // The train's colour: roof and number plate (top, bottom, text, highlight, shadow) and a
 // faint wash over the top of the card. "none" is plain grey. Same values as the HA card.
-const TINTS = {
+export const TINTS = {
   none: ['#a3aab4', '#7f8792', '#c9ced5', '#a0a7b1', '#22262c', '#e4e7eb', '#737a84', 'rgba(0,0,0,0)'],
   yellow: ['#ffd84a', '#f2bd17', '#d9b56a', '#b88f3e', '#3a2a0c', '#f3dca4', '#8c6a2a', 'rgba(255,210,31,.12)'],
   green: ['#5ce383', '#2fb556', '#6cd68a', '#35a457', '#0c2a15', '#b2f0c3', '#22753b', 'rgba(61,220,99,.11)'],

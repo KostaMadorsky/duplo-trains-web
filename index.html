@@ -26,6 +26,8 @@
       display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
     .add svg { width: 20px; height: 20px; }
     .add:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #8a6800; }
+    .add-go { height: 48px; padding: 0 22px; border-radius: 24px; font-weight: 800; letter-spacing: .5px;
+      background: radial-gradient(circle at 50% 35%, #ffe066, #d9a400); color: #3a2a00; box-shadow: 0 3px 0 #8a6800; }
     main { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; }
     #cabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 18px; align-items: start; }
     #cabs[hidden] { display: none; }
@@ -52,6 +54,45 @@
     body.demo .demo-bar { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap;
       max-width: 760px; margin: 0 auto 16px; padding: 10px 14px; border-radius: 12px; background: #23202f; color: #cbbcff; font-size: 14px; }
     .demo-bar button { height: 34px; padding: 0 14px; border-radius: 17px; background: #8467f2; color: #fff; font-weight: 700; }
+    /* Your trains */
+    #trains { border: 0; border-radius: 18px; padding: 0; width: min(520px, 94vw); max-height: 88vh; overflow: auto;
+      background: #1b2027; color: #e9e6df; box-shadow: 0 24px 70px rgba(0,0,0,.65); }
+    #trains::backdrop { background: rgba(0,0,0,.6); }
+    #trains .roof { height: 12px; background: linear-gradient(#ffd84a, #f2bd17); }
+    .sheet { padding: 16px 20px 20px; }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .sheet h2 { margin: 0; font-size: 20px; }
+    .sheet h3 { margin: 18px 0 8px; font-size: 12px; letter-spacing: 1px; color: #a9b0ba; text-transform: uppercase; }
+    .close { width: 36px; height: 36px; border-radius: 18px; background: #2b313a; color: #e9e6df; font-size: 20px; line-height: 1; }
+    .trains-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .train-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 96px; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: 12px; background: #14181d; min-height: 44px; }
+    .swatch { width: 28px; height: 28px; border-radius: 8px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+    .train-text { display: flex; flex-direction: column; min-width: 0; }
+    .train-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .train-status { font-size: 12px; color: #a9b0ba; white-space: nowrap; }
+    .train-status.ok { color: #3ddc63; } .train-status.busy { color: #ffd84a; } .train-status.warn { color: #ff9a6c; }
+    .row-connect { height: 36px; border-radius: 18px; background: #2f9a4f; color: #fff; font-weight: 800; font-size: 13px; }
+    .row-connect[hidden] { display: block !important; visibility: hidden; }
+    .step { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 8px; }
+    .step-n { flex: none; width: 24px; height: 24px; border-radius: 12px; background: #ffd84a; color: #3a2a00;
+      font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+    .pair-here, .pair-other { background: #14181d; border-radius: 12px; padding: 10px 14px; margin: 0 0 8px 34px; }
+    .pair-other { margin-left: 0; }
+    .pair-fold > summary, .pair-others > summary { cursor: pointer; color: #ffd84a; font-size: 14px; padding: 4px 0; }
+    .pair-fold { margin: 0 0 4px; }
+    .pair-fold > .pair-here { margin-left: 0; margin-top: 6px; }
+    .pair-others { margin: 0 0 4px 34px; }
+    .pair-fold .pair-others { margin-left: 0; }
+    .pair-on { font-weight: 700; font-size: 13px; color: #a9b0ba; margin-bottom: 2px; }
+    .pair-steps { margin: 0; padding-left: 20px; font-size: 14px; color: #dfe3e8; }
+    .pair-steps li { margin: 3px 0; }
+    .untested { margin: 6px 0 0; font-size: 12px; color: #a9b0ba; font-style: italic; }
+    .choose-step { margin-top: 12px; }
+    .choose-step:not(.numbered) .step-n { display: none; }
+    .choose-row { display: flex; align-items: center; gap: 12px; margin-left: 34px; }
+    .choose-step:not(.numbered) .choose-row, .choose-step:not(.numbered) .choose-note { margin-left: 0; }
+    .choose-note { font-size: 13px; color: #a9b0ba; margin: 6px 0 0 34px; }
     @media (max-width: 420px) { header h1 { font-size: 17px; } .add span { display: none; } .add { padding: 0 12px; } }
   </style>
 </head>
@@ -59,7 +100,7 @@
   <header>
     <img src="icons/icon-192.png" alt="">
     <h1>DUPLO Trains</h1>
-    <button class="add" aria-label="Add a train"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg><span>Add a train</span></button>
+    <button class="add" aria-label="Your trains"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14.9 3.3 13 1.4v6.1l-3.6-3.6L8 5.3l4.3 4.3L8 13.9l1.4 1.4L13 11.7v6.1l1.9-1.9 2.2-2.2-3.6-3.6 3.6-3.6zM15 5.7l.9.9-.9.9zm0 6.2.9.9-.9.9zM5 22h14v-2H5z"/></svg><span>Trains</span></button>
   </header>
   <main>
     <div class="demo-bar">Demo: two pretend trains, no Bluetooth. <button id="wake-demo">Wake the red train</button> <a href="./">Leave the demo</a></div>
@@ -69,7 +110,7 @@
     <section id="empty" hidden>
       <img src="icons/icon-512.png" alt="">
       <h2>Drive your DUPLO train</h2>
-      <p>Switch the train on or press the button on the bottom of the train to wake it, then add it. Your browser asks which train to use.</p>
+      <p>The first time, pair the train with this device; then wake it and add it. <b>Add a train</b> shows you how.</p>
       <button class="add">Add a train</button>
       <p class="demo-link">No train nearby? <a href="?demo">Try the demo</a>.</p>
     </section>
@@ -89,11 +130,15 @@
       </ul>
       <h3>Pairing</h3>
       <p>The train ignores commands until it has been <b>paired</b> with the phone, tablet or computer. The browser pairs while connecting. If a train's cab asks to pair, keep the train awake, press <b>Pair</b> and accept the pairing prompt if your device shows one. Pairing is kept when the train is switched off and on, and a device that has driven the train with the LEGO DUPLO app is usually paired already.</p>
-      <p>On <b>Windows</b> the browser's own pairing is unreliable with these trains, so pair each train once in Windows first. Elsewhere, if pairing still fails, pair the train once in the device's Bluetooth settings, then press Pair:</p>
-      <ul>
-        <li><b>Android:</b> Settings → Connected devices → Pair new device, with the train awake. Choose <i>DUPLO Train</i>.</li>
-        <li><b>Windows:</b> Settings → Bluetooth &amp; devices → Add device → Bluetooth, with the train awake. Choose <i>DUPLO Train</i>.</li>
-      </ul>
+      <p>Pair each train once with each device before adding it: <b>Trains</b> at the top shows the steps for your device, and folds them away once a train has connected. On <b>Windows</b> the browser's own pairing is unreliable with these trains, so pair in Windows:</p>
+      <ol>
+        <li>Switch the trains off, so you know which one shows up.</li>
+        <li>Settings → Bluetooth &amp; devices → Add device → Bluetooth.</li>
+        <li>While Windows searches, switch one train on. Choose <i>DUPLO Train</i> (press <i>Show all devices</i> if it isn't listed).</li>
+        <li>The train beeps once and Windows says it's connected: press Done. It then shows as <i>Not connected</i> under Other devices, which is fine.</li>
+      </ol>
+      <p>On <b>Android</b>, pair in Settings → Connected devices → Pair new device with the train awake. A Mac, iPhone or iPad can't pair it by hand; accept the pairing request if one appears while connecting (untested).</p>
+      <p>The browser then still shows its own list when you choose a train: that's the browser's rule (a page may only use a device you picked there), so pick <i>DUPLO Train</i> there. Windows can't rename the train, so every train is called <i>DUPLO Train</i> in that list; switch on only the one you're adding.</p>
       <p>A pairing can stop working, for example after the LEGO app updates or repairs the train. Remove <i>DUPLO Train</i> from the device's Bluetooth settings, then pair again.</p>
       <h3>Adding another train</h3>
       <p>When you add a second train, the browser's list can't tell the trains apart: both are called <i>DUPLO Train</i>, and one you've already added may still be listed. Wake the new train first; if you pick one that's already here, the page tells you which it is and highlights its cab.</p>
@@ -110,6 +155,23 @@
       </ul>
     </details>
   </main>
+  <dialog id="trains" aria-labelledby="trains-title">
+    <div class="roof"></div>
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="trains-title">Your trains</h2>
+        <form method="dialog"><button class="close" aria-label="Close">×</button></form></div>
+      <section class="your-trains">
+        <ul class="trains-list"></ul>
+      </section>
+      <h3 class="add-title">Add a train</h3>
+      <div class="pairing"></div>
+      <div class="choose-step">
+        <div class="step"><span class="step-n">2</span><div><b>Wake the train and choose it.</b></div></div>
+        <div class="choose-row"><button class="add-go choose">Choose train…</button></div>
+        <p class="choose-note">Your browser then shows its own list: pick <b>DUPLO Train</b>.</p>
+      </div>
+    </div>
+  </dialog>
   <footer>Not made or endorsed by the LEGO Group. LEGO and DUPLO are trademarks of the LEGO Group. Everything runs in your browser; nothing is sent anywhere.</footer>
   <script type="module" src="js/app.js"></script>
 </body>

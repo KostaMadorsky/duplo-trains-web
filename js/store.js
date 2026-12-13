@@ -53,6 +53,11 @@ export class Store {
     this._flush();
   }
 
+  /** Whether any train has connected in this browser, so pairing is understood. */
+  everPaired() {
+    return Object.values(this.data.trains).some((t) => t.paired || t.added);
+  }
+
   /** Hub addresses of the trains on the page, to show again after a reload. */
   addedMacs() {
     return Object.entries(this.data.trains)
