@@ -454,11 +454,15 @@ export class Train extends EventTarget {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function describe(err) {
+export function describe(err) {
   const text = (err?.message || String(err)).replace(/\.+$/, '');
   if (/range|unreachable|Connection attempt failed|timed? ?out|not found/i.test(text)) {
     return 'The train is asleep or out of range';
   }
-  if (/disconnected/i.test(text)) return 'The train dropped the connection';
+  // A pairing the train no longer accepts, e.g. after the LEGO app updated or repaired it.
+  if (/authenticat|pair|encrypt|insufficient/i.test(text)) {
+    return "Pairing failed. Remove DUPLO Train in this device's Bluetooth settings, pair it again, then press Connect";
+  }
+  if (/disconnected/i.test(text)) return 'The train dropped the connection. Is Home Assistant or the LEGO app using it?';
   return text;
 }

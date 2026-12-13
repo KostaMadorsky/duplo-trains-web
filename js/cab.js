@@ -212,8 +212,10 @@ const STYLE = `
   .star-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #0b0d10; }
   .asleep { display: flex; align-items: center; justify-content: space-between; gap: 10px;
     margin: 0 18px 14px; padding: 10px 12px; border-radius: 10px; background: #2a2f37; color: #ffd84a;
-    font-size: 13px; line-height: 1.35; height: 58px; box-sizing: border-box; overflow: hidden; }
+    font-size: 13px; line-height: 1.35; height: 74px; box-sizing: border-box; overflow: hidden; }
   .asleep .reconnect { flex: none; }
+  .card { container-type: inline-size; }
+  @container (max-width: 440px) { .asleep .reconnect { width: 36px; padding: 0; } .asleep .reconnect span { display: none; } }
   .asleep .reconnect.away { visibility: hidden; }
   .asleep.ok { color: #9fe6b0; }
   .asleep a { color: inherit; }
@@ -261,6 +263,9 @@ function dial() {
     <text x="100" y="145" fill="#a9b0ba" font-size="9" font-weight="700" letter-spacing="1.5" text-anchor="middle">POWER</text>
   </svg>`;
 }
+
+// Ends a message with a full stop unless it already ends a sentence.
+const sentence = (text) => (/[.?!]$/.test(text) ? text : `${text}.`);
 
 function ago(ms) {
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
@@ -549,7 +554,8 @@ export class DuploCab extends HTMLElement {
       banner = 'Wake the train, press Connect and choose DUPLO Train. The browser asks again after the page is reloaded.';
     } else if (!connected && !t.keepConnected) banner = 'Let go: the LEGO app or Home Assistant can use the train now.';
     else if (!connected) {
-      banner = `${t.error ? `${t.error}. ` : ''}Press the button on top of the train to wake it.`;
+      const wake = 'Press the button on the bottom of the train to wake it.';
+      banner = !t.error ? wake : /dropped|Pairing/.test(t.error) ? sentence(t.error) : `${sentence(t.error)} ${wake}`;
     }
     // The line always keeps its place, so the controls below never move.
     const ok = connected && !t.noAnswer && !this._error;

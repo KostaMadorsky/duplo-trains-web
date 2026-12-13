@@ -3,7 +3,7 @@
 
 import { SERVICE_UUID, LEGO_MANUFACTURER_ID } from './protocol.js';
 import { Store } from './store.js';
-import { Train, SavedDevice } from './train.js';
+import { Train, SavedDevice, describe } from './train.js';
 import './cab.js';
 
 const params = new URLSearchParams(location.search);
@@ -122,7 +122,8 @@ async function pickTrain() {
     await train.reconnect();
   } catch (err) {
     if (err?.name === 'NotFoundError') return; // the picker was closed
-    say(`Couldn't connect: ${err?.message || err}`, true);
+    const why = describe(err);
+    say(`Couldn't connect: ${/[.?!]$/.test(why) ? why : `${why}.`}`, true);
   }
 }
 
