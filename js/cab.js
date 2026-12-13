@@ -545,7 +545,9 @@ export class DuploCab extends HTMLElement {
     else if (connected && t.noAnswer) {
       banner = "Connected, but the train isn't answering. Pair it once in this device's Bluetooth settings, then press Reconnect.";
     } else if (connected && this._error) banner = this._error;
-    else if (!connected && !t.keepConnected) banner = 'Let go: the LEGO app or Home Assistant can use the train now.';
+    else if (t.needsPick) {
+      banner = 'Wake the train, press Connect and choose DUPLO Train. The browser asks again after the page is reloaded.';
+    } else if (!connected && !t.keepConnected) banner = 'Let go: the LEGO app or Home Assistant can use the train now.';
     else if (!connected) {
       banner = `${t.error ? `${t.error}. ` : ''}Press the button on top of the train to wake it.`;
     }

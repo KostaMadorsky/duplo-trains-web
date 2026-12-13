@@ -3,7 +3,7 @@
 
 import { SERVICE_UUID, LEGO_MANUFACTURER_ID } from './protocol.js';
 import { Store } from './store.js';
-import { Train } from './train.js';
+import { Train, SavedDevice } from './train.js';
 import './cab.js';
 
 const params = new URLSearchParams(location.search);
@@ -41,12 +41,14 @@ function addTrain(device, { connect = true } = {}) {
     trains.set(device.id, train);
     train.addEventListener('change', keepAwake);
     train.addEventListener('identified', () => mergeDuplicate(train));
+    train.addEventListener('pick', () => pickTrain());
     const cab = document.createElement('duplo-cab');
     cab.dataset.id = device.id;
     cab.train = train;
     cabs.append(cab);
   }
   refresh();
+  if (train.hubMac) mergeDuplicate(train);
   if (connect && train.keepConnected) train.connect().catch(() => {});
   return train;
 }
@@ -70,22 +72,30 @@ const OTHER_TRAIN_HINT = 'To add another train, wake it, turn off Home Assistant
 // forgot it, or a train it couldn't recognise). Once it says who it is, keep
 // one cab for it: the one that's connected.
 function mergeDuplicate(train) {
+  if (!trains.has(train.id)) return;
   const twin = [...trains.values()].find((t) => t !== train && t.hubMac && t.hubMac === train.hubMac);
   if (!twin) return;
-  const [keep, drop] = train.connected || !twin.connected ? [train, twin] : [twin, train];
+  // Keep a train the browser can reach over a saved one, and a connected one over the other.
+  const rank = (t) => (t.needsPick ? 0 : 2) + (t.connected ? 1 : 0);
+  const [keep, drop] = rank(train) >= rank(twin) ? [train, twin] : [twin, train];
+  const keepCab = cabFor(keep), dropCab = cabFor(drop);
+  if (keepCab && dropCab) dropCab.before(keepCab); // the train keeps its place on the page
   drop.dispose();
   trains.delete(drop.id);
-  cabFor(drop)?.remove();
+  dropCab?.remove();
   refresh();
-  say(`That's ${keep.name}, which was already here. ${OTHER_TRAIN_HINT}`);
-  highlight(keep);
+  // A saved train being picked again is what's expected; a real duplicate gets explained.
+  if (!drop.needsPick) {
+    say(`That's ${keep.name}, which was already here. ${OTHER_TRAIN_HINT}`);
+    highlight(keep);
+  }
 }
 
 async function forgetTrain(train) {
   train.dispose();
   trains.delete(train.id);
   cabs.querySelector(`duplo-cab[data-id="${CSS.escape(train.id)}"]`)?.remove();
-  store.forget(train.id);
+  store.forget(train.id, train.hubMac);
   try { await train.device.forget?.(); } catch { /* not supported */ }
   refresh();
 }
@@ -171,11 +181,15 @@ async function start() {
     if (params.get('demo') === 'driving') {
       setTimeout(() => trains.get('demo-yellow')?.setSpeed(45), 1200);
     }
-  } else if (navigator.bluetooth?.getDevices) {
-    // Trains this browser was allowed to use before (Chrome keeps the permission).
-    try {
-      for (const device of await navigator.bluetooth.getDevices()) addTrain(device);
-    } catch { /* not allowed */ }
+  } else {
+    // The trains added before, with what was saved for them. Chrome needs each one
+    // picked again after a reload, unless it gives the devices back (getDevices).
+    for (const mac of store.addedMacs()) addTrain(new SavedDevice(mac), { connect: false });
+    if (navigator.bluetooth?.getDevices) {
+      try {
+        for (const device of await navigator.bluetooth.getDevices()) addTrain(device);
+      } catch { /* not allowed */ }
+    }
   }
   refresh();
 
