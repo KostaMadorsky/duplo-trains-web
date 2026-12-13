@@ -1,0 +1,82 @@
+# DUPLO Trains (web)
+
+<img src="icons/icon.svg" alt="" width="96" align="right">
+
+A static web page that drives the Bluetooth LEGO DUPLO interactive trains (10427 Interactive Adventure Train, 10428 Big Interactive Community Train) straight from a phone, tablet or laptop. The page talks to the trains over **Web Bluetooth**, with no server, app or Home Assistant involved. Settings (train names, the last tiles, the last battery reading, whether to stay connected) are kept in the browser's `localStorage` and never leave the device.
+
+Live at **https://duplo-trains.madorsky.net** (GitHub Pages). Try it without a train at `/?demo`.
+
+It's the browser version of the [duplo_train Home Assistant integration](https://github.com/KostaMadorsky/ha-duplo-train)'s cab card: `js/protocol.js` is a port of `protocol.py`, `js/train.js` of `train.py`, and `js/cab.js` of `duplo-train-card.js`.
+
+![Demo on a laptop](docs/previews/demo-desktop.png)
+
+## Browsers
+
+| Platform | Browser |
+|---|---|
+| Android, Windows, ChromeOS, Mac | Chrome or Edge |
+| Linux | Chrome with `chrome://flags/#enable-web-bluetooth` |
+| iPhone, iPad | [Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055) (Safari has no Web Bluetooth) |
+| Firefox | Not supported |
+
+Web Bluetooth needs a secure page: `https://`, or `http://localhost` while developing.
+
+## Pairing
+
+The hub ignores every command until the Bluetooth link is **bonded** (the integration calls `pair()` after each connection). Web Bluetooth has no pairing call, so the device must already be paired at the OS level:
+
+- **Windows:** Settings → Bluetooth & devices → Add device → Bluetooth, train awake, choose *DUPLO Train*.
+- **Android:** Settings → Connected devices → Pair new device, train awake.
+- A device that has run the LEGO DUPLO app is normally paired already.
+
+The bond survives the train's changing addresses: a capture of the LEGO app (Android, 2026-12-12) shows the phone starting encryption with its stored key on every connection and never pairing again, and this PC's bond with a train made on 2026-12-13 still lists it under its identity address.
+
+If the train connects but answers nothing within 4 seconds, the cab says so and points to pairing. Mac and iOS can't pair a BLE device by hand, so whether they work depends on the hub asking for security itself; that's untested.
+
+## How it works
+
+- **Add a train** opens the browser's Bluetooth chooser (filtered to the LEGO hub service `00001623-…` or LEGO's manufacturer id `0x0397`). Each train gets its own cab; add as many as you like.
+- After connecting it subscribes to the tile reader, motor events, speedometer and voltage, asks for the battery, the low-voltage alert, the hub's permanent address (`0x0D`) and the speaker volume, exactly as the integration does.
+- A train's settings are stored under its permanent hub address, so they follow it across power cycles and its random Bluetooth addresses.
+- **Stay connected** (on by default) reconnects whenever the train wakes: with `watchAdvertisements()` where the browser has it, otherwise by retrying with backoff while the page is visible. Turn it off to hand the train to the LEGO app or Home Assistant; the train accepts one connection at a time.
+- Chrome remembers the trains it was allowed to use (`navigator.bluetooth.getDevices()`), so they come back on reload. Browsers without it need **Add a train** again after a reload.
+- The screen is kept awake while a train is connected.
+- Writes are queued, since Web Bluetooth allows one GATT operation at a time. The throttle sends at most one speed every 200 ms while dragging, always ending with the latest value.
+- Custom sound upload is left out: through the Home Assistant integration it could leave a train in update mode until the LEGO app repaired it.
+
+`window.duploTrains` in the console holds the trains; each has `frames`, the last 200 frames in both directions.
+
+## Files
+
+| File | What |
+|---|---|
+| `index.html` | The page, its styles and the help |
+| `js/protocol.js` | LWP3 frames and parsing |
+| `js/train.js` | One train over Web Bluetooth |
+| `js/cab.js` | The `<duplo-cab>` element |
+| `js/store.js` | `localStorage` settings |
+| `js/demo.js` | Pretend trains for `?demo` |
+| `js/app.js` | Adding, restoring and removing trains |
+| `sw.js`, `manifest.webmanifest` | Offline use and "Add to home screen" |
+| `CNAME` | The GitHub Pages custom domain |
+
+## Develop
+
+No build step. Serve the folder and open `http://localhost:8765/?demo`:
+
+```sh
+npm run serve     # or: python -m http.server 8765
+npm test          # protocol and store tests (node --test)
+```
+
+## Hosting
+
+GitHub Pages serves the `main` branch root, with `CNAME` set to `duplo-trains.madorsky.net`. DNS (GoDaddy) has one record:
+
+| Type | Name | Value |
+|---|---|---|
+| CNAME | `duplo-trains` | `kostamadorsky.github.io` |
+
+Then tick **Enforce HTTPS** under Settings → Pages once GitHub has issued the certificate.
+
+Not made or endorsed by the LEGO Group. LEGO and DUPLO are trademarks of the LEGO Group.

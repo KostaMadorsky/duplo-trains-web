@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DUPLO Trains</title>
+  <meta name="description" content="Drive LEGO DUPLO interactive trains (10427, 10428) from the browser over Bluetooth. Nothing to install; settings stay on your device.">
+  <meta name="theme-color" content="#14181d">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-256.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% -20%, #2a313b, #0f1216 70%);
+      color: #e9e6df; font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    header { display: flex; align-items: center; gap: 12px; max-width: 1180px; margin: 0 auto; padding: 14px 16px; }
+    header img { width: 40px; height: 40px; }
+    header h1 { flex: 1; margin: 0; font-size: 20px; letter-spacing: .5px; }
+    button { font: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:disabled { cursor: not-allowed; opacity: .45; }
+    .add { height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 800; letter-spacing: .5px;
+      background: radial-gradient(circle at 50% 35%, #ffe066, #d9a400); color: #3a2a00; box-shadow: 0 3px 0 #8a6800;
+      display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .add svg { width: 20px; height: 20px; }
+    .add:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #8a6800; }
+    main { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; }
+    #cabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 18px; align-items: start; }
+    #cabs[hidden] { display: none; }
+    duplo-cab { max-width: 620px; width: 100%; justify-self: center; }
+    .notice, #message { max-width: 760px; margin: 0 auto 16px; padding: 12px 16px; border-radius: 12px; background: #2a2f37; color: #ffd84a; }
+    #message.error { color: #ff8a80; }
+    [hidden] { display: none !important; }
+    #empty { max-width: 560px; margin: 8vh auto 0; text-align: center; }
+    #empty img { width: 160px; height: 160px; }
+    #empty h2 { margin: 8px 0; font-size: 26px; }
+    #empty p { color: #c9ced6; }
+    #empty .add { height: 64px; padding: 0 30px; border-radius: 32px; font-size: 18px; margin: 12px 0 6px; }
+    .demo-link { color: #a9b0ba; font-size: 14px; }
+    details { max-width: 760px; margin: 28px auto 0; background: #1b2027; border-radius: 14px; padding: 4px 18px; }
+    summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
+    details h3 { font-size: 15px; margin: 16px 0 4px; }
+    details p, details li { color: #c9ced6; }
+    details ul { padding-left: 20px; }
+    a { color: #ffd84a; }
+    footer { max-width: 760px; margin: 18px auto 30px; padding: 0 16px; font-size: 12px; color: #7d8590; text-align: center; }
+    .demo-bar { display: none; }
+    body.demo .demo-bar { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap;
+      max-width: 760px; margin: 0 auto 16px; padding: 10px 14px; border-radius: 12px; background: #23202f; color: #cbbcff; font-size: 14px; }
+    .demo-bar button { height: 34px; padding: 0 14px; border-radius: 17px; background: #8467f2; color: #fff; font-weight: 700; }
+    @media (max-width: 420px) { header h1 { font-size: 17px; } .add span { display: none; } .add { padding: 0 12px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icons/icon.svg" alt="">
+    <h1>DUPLO Trains</h1>
+    <button class="add" aria-label="Add a train"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg><span>Add a train</span></button>
+  </header>
+  <main>
+    <div class="demo-bar">Demo: two pretend trains, no Bluetooth. <button id="wake-demo">Wake the red train</button> <a href="./">Leave the demo</a></div>
+    <div class="notice" id="unsupported" hidden><span id="unsupported-text"></span> <a href="?demo">Try the demo</a> to see how it works.</div>
+    <div id="message" hidden></div>
+
+    <section id="empty" hidden>
+      <img src="icons/icon.svg" alt="">
+      <h2>Drive your DUPLO train</h2>
+      <p>Switch the train on or press the button on top to wake it, then add it. Your browser asks which train to use.</p>
+      <button class="add">Add a train</button>
+      <p class="demo-link">No train nearby? <a href="?demo">Try the demo</a>.</p>
+    </section>
+
+    <section id="cabs" hidden aria-label="Trains"></section>
+
+    <details>
+      <summary>Help</summary>
+      <h3>Which trains and browsers</h3>
+      <ul>
+        <li>The Bluetooth DUPLO interactive trains: 10427 Interactive Adventure Train and 10428 Big Interactive Community Train.</li>
+        <li><b>Android, Windows, ChromeOS, Mac:</b> Chrome or Edge.</li>
+        <li><b>iPhone and iPad:</b> Safari can’t use Bluetooth. Use the free <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" rel="noopener">Bluefy</a> browser.</li>
+        <li><b>Linux:</b> Chrome with <code>chrome://flags/#enable-web-bluetooth</code> turned on.</li>
+        <li>Firefox can’t use Bluetooth.</li>
+        <li>Mac, iPhone and iPad haven't been tried with these trains yet: they can't be paired by hand (see below), so they may not work.</li>
+      </ul>
+      <h3>Pair the train once</h3>
+      <p>The train ignores commands until it has been <b>paired</b> with the phone, tablet or computer. If its cab says it isn't answering, pair it in the device's Bluetooth settings first:</p>
+      <ul>
+        <li><b>Android:</b> Settings → Connected devices → Pair new device, with the train awake. Choose <i>DUPLO Train</i>.</li>
+        <li><b>Windows:</b> Settings → Bluetooth &amp; devices → Add device → Bluetooth, with the train awake. Choose <i>DUPLO Train</i>.</li>
+      </ul>
+      <p>A device that has driven the train with the LEGO DUPLO app is usually already paired. Pairing is kept when the train is switched off and on.</p>
+      <h3>One connection at a time</h3>
+      <p>The train talks to one app at a time. To use the LEGO app or Home Assistant, turn off <b>Stay connected</b> in its cab or close this page. While another app holds the train, this page can't find it.</p>
+      <h3>While driving</h3>
+      <ul>
+        <li>The big number on the dial is the power the motor is given. SPEED below it is how fast the wheels actually turn.</li>
+        <li>The train reads its action tiles only while moving, and runs each tile's routine by itself.</li>
+        <li>The train goes to sleep after a while standing still. The page connects again when you wake it.</li>
+        <li>Tap the train's name to rename it. Names, the last tiles and the battery reading stay in this browser only.</li>
+      </ul>
+    </details>
+  </main>
+  <footer>Not made or endorsed by the LEGO Group. LEGO and DUPLO are trademarks of the LEGO Group. Everything runs in your browser; nothing is sent anywhere.</footer>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "duplo-trains-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/protocol.test.mjs",
+    "serve": "npx -y http-server -p 8765 -c-1 ."
+  }
+}
