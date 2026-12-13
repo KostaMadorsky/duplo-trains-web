@@ -40,6 +40,7 @@ function addTrain(device, { connect = true } = {}) {
     train = new Train(device, store);
     trains.set(device.id, train);
     train.addEventListener('change', keepAwake);
+    train.addEventListener('identified', () => mergeDuplicate(train));
     const cab = document.createElement('duplo-cab');
     cab.dataset.id = device.id;
     cab.train = train;
@@ -48,6 +49,36 @@ function addTrain(device, { connect = true } = {}) {
   refresh();
   if (connect && train.keepConnected) train.connect().catch(() => {});
   return train;
+}
+
+const cabFor = (train) => cabs.querySelector(`duplo-cab[data-id="${CSS.escape(train.id)}"]`);
+
+// Points at a train's cab: scrolls to it and makes it glow for a moment.
+function highlight(train) {
+  const cab = cabFor(train);
+  if (!cab) return;
+  cab.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  cab.classList.remove('flash');
+  void cab.offsetWidth; // restart the animation
+  cab.classList.add('flash');
+}
+
+const OTHER_TRAIN_HINT = 'To add another train, wake it, turn off Home Assistant control for it and close the LEGO app, '
+  + "then press Add a train again. A train that's already connected may still be listed: pick the other DUPLO Train.";
+
+// The same train can come back under a new browser device id (a browser that
+// forgot it, or a train it couldn't recognise). Once it says who it is, keep
+// one cab for it: the one that's connected.
+function mergeDuplicate(train) {
+  const twin = [...trains.values()].find((t) => t !== train && t.hubMac && t.hubMac === train.hubMac);
+  if (!twin) return;
+  const [keep, drop] = train.connected || !twin.connected ? [train, twin] : [twin, train];
+  drop.dispose();
+  trains.delete(drop.id);
+  cabFor(drop)?.remove();
+  refresh();
+  say(`That's ${keep.name}, which was already here. ${OTHER_TRAIN_HINT}`);
+  highlight(keep);
 }
 
 async function forgetTrain(train) {
@@ -69,6 +100,14 @@ async function pickTrain() {
       ],
       optionalServices: [SERVICE_UUID],
     });
+    const known = trains.get(device.id);
+    if (known) {
+      // The chooser can't hide or label the trains already here, so say which one this is.
+      say(`That's ${known.name}, which is already here${known.connected ? ' and connected' : ''}. ${OTHER_TRAIN_HINT}`);
+      highlight(known);
+      if (!known.connected) await known.reconnect();
+      return;
+    }
     const train = addTrain(device, { connect: false });
     await train.reconnect();
   } catch (err) {

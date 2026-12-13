@@ -392,6 +392,8 @@ export class Train extends EventTarget {
     this.tiles = after.tiles ?? this.tiles;
     if (this.light === null) this.light = after.light ?? null;
     if (after.colour) this.colour = after.colour;
+    // The page checks whether this train is already here under another device id.
+    this.dispatchEvent(new Event('identified'));
   }
 
   _onPortValue(msg) {

@@ -40,6 +40,7 @@ If the train connects but answers nothing within 4 seconds, the cab says so and 
 ## How it works
 
 - **Add a train** opens the browser's Bluetooth chooser (filtered to the LEGO hub service `00001623-…` or LEGO's manufacturer id `0x0397`). Each train gets its own cab; add as many as you like.
+- Chrome's chooser can't hide or label trains that are already added (every train is *DUPLO Train* with the same advertisement, and `exclusionFilters` can't match one device). So picking a train that's already here doesn't add it again: the page says which train it is, highlights its cab and explains how to get the other one listed. If a train comes back under a new browser device id, the two cabs merge once it reports its hub address.
 - After connecting it subscribes to the tile reader, motor events, speedometer and voltage, asks for the battery, the low-voltage alert, the hub's permanent address (`0x0D`) and the speaker volume, exactly as the integration does. The requests go out 50 ms apart, and any subscription the hub doesn't confirm (or the volume, if it doesn't answer) is sent again up to three times, 1.5 s apart.
 - **Name and colour:** tap the name plate. The colour (None, Yellow, Green, Red, Blue, Orange, Purple, Pink) tints the cab's roof, number plate and top, like the integration's **Train colour** setting; a train whose name mentions a colour starts with it.
 - A train's settings are stored under its permanent hub address, so they follow it across power cycles and its random Bluetooth addresses.

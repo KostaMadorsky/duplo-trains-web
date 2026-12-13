@@ -29,7 +29,9 @@
     main { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; }
     #cabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 18px; align-items: start; }
     #cabs[hidden] { display: none; }
-    duplo-cab { max-width: 620px; width: 100%; justify-self: center; }
+    duplo-cab { max-width: 620px; width: 100%; justify-self: center; border-radius: 18px; }
+    duplo-cab.flash { animation: flash 1.6s ease-out; }
+    @keyframes flash { 0%, 40% { box-shadow: 0 0 0 4px #ffd84a, 0 0 28px rgba(255,216,74,.6); } 100% { box-shadow: 0 0 0 4px rgba(255,216,74,0); } }
     .notice, #message { max-width: 760px; margin: 0 auto 16px; padding: 12px 16px; border-radius: 12px; background: #2a2f37; color: #ffd84a; }
     #message.error { color: #ff8a80; }
     [hidden] { display: none !important; }
@@ -92,6 +94,8 @@
         <li><b>Windows:</b> Settings → Bluetooth &amp; devices → Add device → Bluetooth, with the train awake. Choose <i>DUPLO Train</i>.</li>
       </ul>
       <p>A device that has driven the train with the LEGO DUPLO app is usually already paired. Pairing is kept when the train is switched off and on.</p>
+      <h3>Adding another train</h3>
+      <p>When you add a second train, the browser's list can't tell the trains apart: both are called <i>DUPLO Train</i>, and one you've already added may still be listed. Wake the new train first; if you pick one that's already here, the page tells you which it is and highlights its cab.</p>
       <h3>One connection at a time</h3>
       <p>The train talks to one app at a time. To use the LEGO app or Home Assistant, turn off <b>Stay connected</b> in its cab or close this page. While another app holds the train, this page can't find it.</p>
       <h3>While driving</h3>
