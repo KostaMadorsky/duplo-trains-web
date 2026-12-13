@@ -555,9 +555,13 @@ export class DuploCab extends HTMLElement {
     } else if (!connected && t.pairingFailed) {
       // Chrome pairs by itself while connecting; it needs the train awake and, on some
       // devices, a yes to the system's pairing prompt. Pairing by hand is the fallback.
-      banner = t.pairFailures > 1
-        ? 'Still not paired. Pair it in Bluetooth settings (see Help), then press Pair.'
-        : 'Not paired yet. Keep the train awake, press Pair and accept any pairing prompt.';
+      // On Windows, Chrome's own pairing attempt is refused by the trains (2026-12-13);
+      // pairing once in Windows works. Elsewhere, let the browser try first.
+      banner = /Windows/.test(navigator.userAgent)
+        ? 'Pair it once in Windows (Settings → Bluetooth → Add device), then press Pair.'
+        : t.pairFailures > 1
+          ? 'Still not paired. Pair it in Bluetooth settings (see Help), then press Pair.'
+          : 'Not paired yet. Keep the train awake, press Pair and accept any pairing prompt.';
     } else if (!connected && !t.keepConnected) banner = 'Let go: the LEGO app or Home Assistant can use the train now.';
     else if (!connected) {
       const wake = 'Press the button on the bottom of the train to wake it.';

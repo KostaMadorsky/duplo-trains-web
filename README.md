@@ -35,7 +35,7 @@ The hub ignores every command until the Bluetooth link is **bonded** (the integr
   - **Android:** Settings → Connected devices → Pair new device, train awake.
 - A device that has run the LEGO DUPLO app is normally paired already. A pairing the train no longer accepts (likely after the LEGO app repaired the trains on 2026-12-13) has to be removed from the system's Bluetooth settings before pairing again.
 
-Whether the browser's own pairing succeeds on a real train hasn't been confirmed yet.
+**On Windows the browser's own pairing doesn't work with these trains** (2026-12-13): every attempt made the train chirp and then failed, while pairing once in Windows (Add device) made both trains connect straight away. So on Windows the cab says to pair in Windows first. Other platforms are untested.
 
 The bond survives the train's changing addresses: a capture of the LEGO app (Android, 2026-12-12) shows the phone starting encryption with its stored key on every connection and never pairing again, and this PC's bond with a train made on 2026-12-13 still lists it under its identity address.
 

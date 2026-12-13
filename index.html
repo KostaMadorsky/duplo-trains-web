@@ -89,7 +89,7 @@
       </ul>
       <h3>Pairing</h3>
       <p>The train ignores commands until it has been <b>paired</b> with the phone, tablet or computer. The browser pairs while connecting. If a train's cab asks to pair, keep the train awake, press <b>Pair</b> and accept the pairing prompt if your device shows one. Pairing is kept when the train is switched off and on, and a device that has driven the train with the LEGO DUPLO app is usually paired already.</p>
-      <p>If pairing still fails, pair the train once in the device's Bluetooth settings, then press Pair:</p>
+      <p>On <b>Windows</b> the trains refuse the browser's own pairing, so pair each train once in Windows first. Elsewhere, if pairing still fails, pair the train once in the device's Bluetooth settings, then press Pair:</p>
       <ul>
         <li><b>Android:</b> Settings → Connected devices → Pair new device, with the train awake. Choose <i>DUPLO Train</i>.</li>
         <li><b>Windows:</b> Settings → Bluetooth &amp; devices → Add device → Bluetooth, with the train awake. Choose <i>DUPLO Train</i>.</li>
@@ -104,6 +104,7 @@
         <li>The big number on the dial is the power the motor is given. SPEED below it is how fast the wheels actually turn.</li>
         <li>The train reads its action tiles only while moving, and runs each tile's routine by itself.</li>
         <li>The train goes to sleep after a while standing still. Wake it with the button on its bottom; the page connects again.</li>
+        <li>After you reload the page, press <b>Connect</b> on each train: the browser forgets which trains the page may use. To have Chrome reconnect by itself, turn on <code>chrome://flags/#enable-web-bluetooth-new-permissions-backend</code> (an experimental Chrome setting) and restart Chrome.</li>
         <li>Tap the train's name to rename it or choose its colour, which tints its cab. Names, colours, the last tiles and the battery reading stay in this browser only.</li>
         <li>Near the middle the throttle has a small stop zone, so a brush of the lever doesn't jerk the train.</li>
       </ul>
