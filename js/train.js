@@ -152,6 +152,8 @@ export class Train extends EventTarget {
     }
     this.state = 'connected';
     this.pairFailures = 0;
+    // It works in this browser, so the pairing steps can fold away.
+    if (!this.settings.paired) this._save({ paired: true });
     this._retry = 0;
     this.subscribed.clear();
     this._volumeRead = false;
@@ -425,7 +427,7 @@ export class Train extends EventTarget {
     if (this.light === null) this.light = after.light ?? null;
     if (after.colour) this.colour = after.colour;
     // Shown again after a reload, until it's removed from the page.
-    this.store.updateTrain(this.key, { added: true });
+    this.store.updateTrain(this.key, { added: true, paired: true });
     // The page checks whether this train is already here under another device id.
     this.dispatchEvent(new Event('identified'));
   }

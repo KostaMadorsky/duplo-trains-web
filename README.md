@@ -39,6 +39,8 @@ The hub ignores every command until the Bluetooth link is **bonded** (the integr
 
 The bond survives the train's changing addresses: a capture of the LEGO app (Android, 2026-12-12) shows the phone starting encryption with its stored key on every connection and never pairing again, and this PC's bond with a train made on 2026-12-13 still lists it under its identity address.
 
+**The Trains screen.** The header's **Trains** button (and *Add a train* on an empty page) opens the page's own screen: the trains already on the page with their status and a Connect button, then *Add another train* with the pairing steps for the device (detected from the user agent; the other platforms folded below) and **Choose train…**. The steps are numbered and open until a train has connected in this browser (`paired` in local storage), then they fold into *New train? Pair it with this device first*. Choose train opens the browser's chooser, which no page can replace or label: Web Bluetooth only hands a page a device picked there, and a page can't list the system's paired devices. The Windows steps are the ones that worked on 2026-12-13: switch the trains off, Add device → Bluetooth, switch one train on while Windows searches, pick *DUPLO Train* (under *Show all devices* if needed), one beep, Done; the train then shows as *Not connected* under Other devices.
+
 If the train connects but answers nothing within 4 seconds, the cab says so and points to pairing. Mac and iOS can't pair a BLE device by hand, so whether they work depends on the hub asking for security itself; that's untested.
 
 ## How it works

@@ -5,6 +5,7 @@ import { SERVICE_UUID, LEGO_MANUFACTURER_ID } from './protocol.js';
 import { Store } from './store.js';
 import { Train, SavedDevice, describe } from './train.js';
 import './cab.js';
+import { openTrains } from './sheet.js';
 
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
@@ -66,7 +67,7 @@ function highlight(train) {
 }
 
 const OTHER_TRAIN_HINT = 'To add another train, wake it, turn off Home Assistant control for it and close the LEGO app, '
-  + "then press Add a train again. A train that's already connected may still be listed: pick the other DUPLO Train.";
+  + "then press Trains → Choose train again. A train that's already connected may still be listed: pick the other DUPLO Train.";
 
 // The same train can come back under a new browser device id (a browser that
 // forgot it, or a train it couldn't recognise). Once it says who it is, keep
@@ -130,6 +131,17 @@ async function pickTrain() {
   }
 }
 
+// Your trains: connect the ones here, or add another (pairing steps, then the browser's chooser).
+function showTrains() {
+  openTrains({
+    trains: trains.values(),
+    // A click is what lets a saved train open the browser's chooser, so connect straight away.
+    connect: (train) => { highlight(train); train.reconnect().catch(() => {}); },
+    add: pickTrain,
+    everPaired: store.everPaired(),
+  });
+}
+
 // The screen stays on while a train is connected, so a tablet doesn't sleep mid-ride.
 let wakeLock = null;
 async function keepAwake() {
@@ -162,7 +174,7 @@ function unsupportedReason() {
 
 async function start() {
   cabs.addEventListener('forget', (ev) => forgetTrain(ev.detail.train));
-  for (const b of document.querySelectorAll('.add')) b.addEventListener('click', pickTrain);
+  for (const b of document.querySelectorAll('.add')) b.addEventListener('click', showTrains);
 
   const reason = unsupportedReason();
   if (reason) {
