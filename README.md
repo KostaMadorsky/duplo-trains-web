@@ -1,6 +1,6 @@
 # DUPLO Trains (web)
 
-<img src="icons/icon.svg" alt="" width="96" align="right">
+<img src="icons/icon-192.png" alt="" width="96" align="right">
 
 A static web page that drives the Bluetooth LEGO DUPLO interactive trains (10427 Interactive Adventure Train, 10428 Big Interactive Community Train) straight from a phone, tablet or laptop. The page talks to the trains over **Web Bluetooth**, with no server, app or Home Assistant involved. Settings (train names, the last tiles, the last battery reading, whether to stay connected) are kept in the browser's `localStorage` and never leave the device.
 

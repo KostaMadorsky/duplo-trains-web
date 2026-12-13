@@ -1,10 +1,10 @@
 // Keeps the page working offline once it has been opened: serves the saved
 // copy at once and fetches a fresh one for next time.
-const CACHE = 'duplo-trains-v2';
+const CACHE = 'duplo-trains-v3';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'js/app.js', 'js/cab.js', 'js/protocol.js', 'js/store.js', 'js/train.js', 'js/demo.js',
-  'icons/icon.svg', 'icons/icon-256.png', 'icons/icon-512.png',
+  'icons/favicon.ico', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {
