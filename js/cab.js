@@ -1,3 +1,5 @@
+import { TRAIN_COLOURS } from './train.js';
+
 // The train cab: one per train. Ported from the duplo_train integration's
 // Lovelace card, driving a Train (train.js) instead of Home Assistant entities.
 
@@ -29,18 +31,45 @@ const STAR_SOUNDS = [
   ['custom_sound', 'My sound', 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4'],
 ];
 const STEP = 5;          // throttle and step-button increment, %
+// The lever's dead zone: the first DEAD_ZONE % of its travel either side of the centre
+// means stop, so a brush of the lever doesn't jerk a stopped train. Beyond it the rest of
+// the travel covers the speeds from 5 % up, and the lever springs back to the centre when
+// let go inside the zone.
+const DEAD_ZONE = 10;
+const toSpeed = (pos) => Math.abs(pos) <= DEAD_ZONE ? 0
+  : Math.sign(pos) * Math.max(STEP, Math.round((Math.abs(pos) - DEAD_ZONE) * 100 / (100 - DEAD_ZONE) / STEP) * STEP);
+const toLever = (speed) => speed === 0 ? 0
+  : Math.sign(speed) * Math.round(Math.abs(speed) * (100 - DEAD_ZONE) / 100 + DEAD_ZONE);
 const SEND_MS = 200;     // at most one speed command per this while dragging
 const HOLD_MS = 1500;    // ignore the train's reports this long after a local change
 
+// The train's colour: roof and number plate (top, bottom, text, highlight, shadow) and a
+// faint wash over the top of the card. "none" is plain grey. Same values as the HA card.
+const TINTS = {
+  none: ['#a3aab4', '#7f8792', '#c9ced5', '#a0a7b1', '#22262c', '#e4e7eb', '#737a84', 'rgba(0,0,0,0)'],
+  yellow: ['#ffd84a', '#f2bd17', '#d9b56a', '#b88f3e', '#3a2a0c', '#f3dca4', '#8c6a2a', 'rgba(255,210,31,.12)'],
+  green: ['#5ce383', '#2fb556', '#6cd68a', '#35a457', '#0c2a15', '#b2f0c3', '#22753b', 'rgba(61,220,99,.11)'],
+  red: ['#ff6a5e', '#de3326', '#f06a5f', '#c43a2d', '#ffffff', '#ffaba3', '#8f251c', 'rgba(255,72,56,.12)'],
+  blue: ['#5d9bff', '#2c66dc', '#6a9ef2', '#3468c8', '#ffffff', '#b3cdfa', '#244a92', 'rgba(70,130,255,.13)'],
+  orange: ['#ffad55', '#f08219', '#f5ac62', '#d2802f', '#2e1604', '#fbd4ab', '#94561c', 'rgba(255,150,50,.12)'],
+  purple: ['#b18bff', '#7f52e6', '#ac8cf2', '#7756d0', '#ffffff', '#d8c8fb', '#533a99', 'rgba(150,100,255,.13)'],
+  pink: ['#ffa6c9', '#f06d9f', '#f6a7c6', '#d76b93', '#3a0d1e', '#fbd2e2', '#9c4566', 'rgba(255,120,170,.12)'],
+};
+const TINT_STYLE = Object.entries(TINTS).map(([name, [ra, rb, pa, pb, ink, hi, lo, wash]]) =>
+  `[data-tint="${name}"] { --roof-a: ${ra}; --roof-b: ${rb}; --plate-a: ${pa}; --plate-b: ${pb};
+    --plate-ink: ${ink}; --plate-hi: ${hi}; --plate-lo: ${lo}; --wash: ${wash}; }`).join('\n');
+
 const STYLE = `
+  ${TINT_STYLE}
   :host { display: block; }
-  .card { overflow: hidden; background: #1b2027; color: #e9e6df; border-radius: 18px;
+  .card { overflow: hidden; background: linear-gradient(var(--wash), rgba(0,0,0,0) 320px), #1b2027;
+    color: #e9e6df; border-radius: 18px;
     box-shadow: 0 10px 30px rgba(0,0,0,.35); font-family: Inter, system-ui, sans-serif; }
-  .roof { background: linear-gradient(#ffd84a, #f2bd17); height: 14px; }
+  .roof { background: linear-gradient(var(--roof-a), var(--roof-b)); height: 14px; }
   .head { display: flex; align-items: center; gap: 12px; padding: 14px 18px 10px; }
-  .plate { flex: 1; min-width: 0; background: linear-gradient(#d9b56a, #b88f3e); color: #3a2a0c; text-align: left;
+  .plate { flex: 1; min-width: 0; background: linear-gradient(var(--plate-a), var(--plate-b)); color: var(--plate-ink); text-align: left;
     border-radius: 8px; padding: 6px 12px; font-weight: 700; font-size: 15px; letter-spacing: .5px;
-    box-shadow: inset 0 1px 0 #f3dca4, inset 0 -2px 0 #8c6a2a;
+    box-shadow: inset 0 1px 0 var(--plate-hi), inset 0 -2px 0 var(--plate-lo);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lamps { display: flex; gap: 10px; align-items: center; font-size: 11px; color: #a9b0ba; }
   .lamp { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 44px; }
@@ -188,6 +217,19 @@ const STYLE = `
   .asleep .reconnect.away { visibility: hidden; }
   .asleep.ok { color: #9fe6b0; }
   .asleep a { color: inherit; }
+  dialog { border: 0; border-radius: 16px; padding: 18px; background: #1b2027; color: #e9e6df; width: min(340px, 88vw);
+    box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog label { display: block; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #a9b0ba; margin: 0 0 6px; }
+  dialog input { width: 100%; box-sizing: border-box; height: 42px; border-radius: 10px; border: 1px solid #3a3f47;
+    background: #14181d; color: #e9e6df; padding: 0 12px; font: inherit; font-size: 16px; margin-bottom: 16px; }
+  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }
+  .swatch { height: 52px; border-radius: 12px; border: 3px solid transparent; padding: 0;
+    background: linear-gradient(var(--roof-a), var(--roof-b)); color: var(--plate-ink); font-size: 12px; font-weight: 700; }
+  .swatch[aria-pressed="true"] { border-color: #fff; }
+  .dialog-buttons { display: flex; justify-content: flex-end; gap: 10px; }
+  .dialog-buttons button { height: 40px; padding: 0 18px; border-radius: 20px; font-weight: 800; background: #2b313a; color: #e9e6df; }
+  .dialog-buttons .save { background: #ffd84a; color: #3a2a00; }
 `;
 
 const svg = (d) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -255,10 +297,10 @@ export class DuploCab extends HTMLElement {
       `<button class="colour ${name === 'off' ? 'off' : ''}" style="--c:${c}" data-colour="${name}"
         aria-label="Headlight ${name.replace('_', ' ')}" title="${name.replace('_', ' ')}"></button>`).join('');
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
-      <div class="card">
+      <div class="card" data-tint="none">
         <div class="roof"></div>
         <div class="head">
-          <button class="plate" title="Rename this train"></button>
+          <button class="plate" title="Name and colour"></button>
           <div class="lamps">
             <div class="lamp"><span class="led conn"></span>Link</div>
             <div class="lamp"><span class="led batt"></span>Battery</div>
@@ -281,7 +323,7 @@ export class DuploCab extends HTMLElement {
           </div>
           <div class="throttle">
             <button class="step up" aria-label="Faster forward">▲<small>+5</small></button>
-            <div class="slot"><input class="lever" type="range" min="-100" max="100" step="5" value="0"
+            <div class="slot"><input class="lever" type="range" min="-100" max="100" step="1" value="0"
               aria-label="Throttle"></div>
             <button class="step down" aria-label="Slower or reverse">▼<small>−5</small></button>
           </div>
@@ -312,10 +354,21 @@ export class DuploCab extends HTMLElement {
               title="Off lets the train go, so the LEGO app or Home Assistant can connect"></button>
             <button class="forget" aria-label="Remove this train" title="Remove this train from this browser">${ICON_TRASH}</button>
           </div></div></div>
-      </div>`;
+      </div>
+      <dialog class="train-dialog">
+        <form method="dialog">
+          <label for="train-name">NAME</label>
+          <input id="train-name" class="name-input" maxlength="40" autocomplete="off">
+          <label>COLOUR</label>
+          <div class="swatches">${TRAIN_COLOURS.map((c) =>
+            `<button type="button" class="swatch" data-tint="${c}" data-swatch="${c}" aria-pressed="false">${c === 'none' ? 'None' : c[0].toUpperCase() + c.slice(1)}</button>`).join('')}</div>
+          <div class="dialog-buttons"><button value="cancel" formnovalidate>Cancel</button><button value="save" class="save">Save</button></div>
+        </form>
+      </dialog>`;
     const $ = (s) => this.shadowRoot.querySelector(s);
     const $$ = (s) => [...this.shadowRoot.querySelectorAll(s)];
     this._el = {
+      card: $('.card'), dialog: $('.train-dialog'), nameInput: $('.name-input'), swatches: $$('.swatch'),
       plate: $('.plate'), conn: $('.led.conn'), batt: $('.led.batt'), asleep: $('.asleep'), asleepText: $('.asleep-text'),
       needle: $('.needle'), value: $('.dial .value'), readout: $('.readout'), lever: $('.lever'),
       stop: $('.stop'), horn: $('.horn'), colours: $$('.colour'),
@@ -348,21 +401,31 @@ export class DuploCab extends HTMLElement {
       fire();
     };
     const lever = el.lever;
-    const setLever = (v) => {
-      v = Math.max(-100, Math.min(100, Math.round(v / STEP) * STEP));
-      lever.value = String(v);
-      this._showSpeed(v);
-      send(v);
+    // The speed the train was last given, or reported when the lever isn't in use.
+    this._sent = null;
+    const setSpeed = (speed) => {
+      speed = Math.max(-100, Math.min(100, Math.round(speed / STEP) * STEP));
+      this._showSpeed(speed);
+      if (speed !== this._sent) { this._sent = speed; send(speed); }
+      else this._holdUntil = Date.now() + HOLD_MS;
+      return speed;
     };
+    // While dragging the lever stays under the finger; let go, it sits on the speed it set.
     lever.addEventListener('pointerdown', () => { this._dragging = true; });
     for (const end of ['pointerup', 'pointercancel']) lever.addEventListener(end, () => { this._dragging = false; });
-    lever.addEventListener('input', () => setLever(Number(lever.value)));
-    lever.addEventListener('change', () => { this._dragging = false; setLever(Number(lever.value)); });
-    el.up.addEventListener('click', () => setLever(Number(lever.value) + STEP));
-    el.down.addEventListener('click', () => setLever(Number(lever.value) - STEP));
+    lever.addEventListener('input', () => setSpeed(toSpeed(Number(lever.value))));
+    lever.addEventListener('change', () => {
+      this._dragging = false;
+      lever.value = String(toLever(setSpeed(toSpeed(Number(lever.value)))));
+    });
+    const current = () => this._sent ?? toSpeed(Number(lever.value));
+    const step = (delta) => { lever.value = String(toLever(setSpeed(current() + delta))); };
+    el.up.addEventListener('click', () => step(STEP));
+    el.down.addEventListener('click', () => step(-STEP));
     el.stop.addEventListener('click', () => {
       this._pending = null;
       this._holdUntil = Date.now() + HOLD_MS;
+      this._sent = 0;
       lever.value = '0';
       this._showSpeed(0);
       run(t().stop());
@@ -371,9 +434,22 @@ export class DuploCab extends HTMLElement {
     for (const b of el.colours) b.addEventListener('click', () => run(t().setLight(b.dataset.colour)));
     for (const b of el.chips) b.addEventListener('click', () => run(t().setStarTile(b.dataset.star)));
 
+    // The name plate opens the train's name and colour.
+    let picked = 'none';
+    const pick = (c) => {
+      picked = c;
+      for (const b of el.swatches) b.setAttribute('aria-pressed', String(b.dataset.swatch === c));
+    };
+    for (const b of el.swatches) b.addEventListener('click', () => pick(b.dataset.swatch));
     el.plate.addEventListener('click', () => {
-      const name = window.prompt('Name this train', t().name);
-      if (name !== null) t().rename(name);
+      el.nameInput.value = t().name;
+      pick(t().colour);
+      el.dialog.showModal();
+    });
+    el.dialog.addEventListener('close', () => {
+      if (el.dialog.returnValue !== 'save') return;
+      t().rename(el.nameInput.value);
+      t().setColour(picked);
     });
     el.sw.addEventListener('click', () => run(t().setKeepConnected(!t().keepConnected)));
     el.forget.addEventListener('click', () => {
@@ -455,6 +531,7 @@ export class DuploCab extends HTMLElement {
     const connected = t.connected;
     const connecting = t.state === 'connecting';
     el.plate.textContent = t.name;
+    el.card.dataset.tint = t.colour in TINTS ? t.colour : 'none';
     el.conn.className = `led conn ${connected ? (t.noAnswer ? 'on amber' : 'on green') : connecting ? 'on amber blink' : 'on red'}`;
     const low = !!t.batteryLow;
     const level = t.battery;
@@ -483,7 +560,8 @@ export class DuploCab extends HTMLElement {
 
     const speed = t.motor ?? t.speedSetpoint ?? 0;
     if (!this._dragging && !(Date.now() < (this._holdUntil || 0))) {
-      el.lever.value = String(Math.round(speed / STEP) * STEP);
+      el.lever.value = String(toLever(Math.round(speed / STEP) * STEP));
+      this._sent = speed;
       this._showSpeed(speed);
     }
     const signed = (v) => (v === null ? '–' : `${v > 0 ? '+' : ''}${Math.round(v)}%`);

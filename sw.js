@@ -1,6 +1,6 @@
 // Keeps the page working offline once it has been opened: serves the saved
 // copy at once and fetches a fresh one for next time.
-const CACHE = 'duplo-trains-v1';
+const CACHE = 'duplo-trains-v2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'js/app.js', 'js/cab.js', 'js/protocol.js', 'js/store.js', 'js/train.js', 'js/demo.js',

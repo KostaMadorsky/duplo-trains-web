@@ -5,6 +5,9 @@
 import * as p from './protocol.js';
 
 const SETTLE_MS = 500;        // the hub drops commands sent right after connecting
+const SETUP_GAP_MS = 50;      // between the requests sent at connect
+const CONFIRM_MS = 1500;      // wait for the hub to confirm subscriptions
+const CONFIRM_RETRIES = 3;    // then send unconfirmed ones again, this many times
 const ANSWER_MS = 4000;       // no reply by then: the link most likely isn't bonded
 const RETRY_MS = [2000, 5000, 10000, 20000, 30000]; // reconnect backoff without advertisement watching
 const LOW_BATTERY_PERCENT = 20;
@@ -12,6 +15,15 @@ const FRAME_HISTORY = 200;
 const TILE_HISTORY = 20;
 
 export const LOW_BATTERY = LOW_BATTERY_PERCENT;
+
+// The train's body colour; the cab tints itself with it. "none" keeps it grey.
+export const TRAIN_COLOURS = ['none', 'yellow', 'green', 'red', 'blue', 'orange', 'purple', 'pink'];
+
+/** A colour the name mentions ("DUPLO Train - Yellow"), as the integration starts with. */
+export function colourFromName(name) {
+  const lower = String(name || '').toLowerCase();
+  return TRAIN_COLOURS.find((c) => c !== 'none' && lower.includes(c)) ?? 'none';
+}
 
 export class Train extends EventTarget {
   /**
@@ -37,7 +49,10 @@ export class Train extends EventTarget {
     this.measuredSpeed = null;
     this.motor = null;
     this.voltage = null;
-    this.tiles = saved.tiles ?? [];  // [[epoch ms, tile name], ...], oldest first
+    this.tiles = saved.tiles ?? [];
+    this.colour = saved.colour ?? colourFromName(this.name);
+    this.subscribed = new Set();    // "port:mode" the hub confirmed, this connection
+    this._volumeRead = false;       // the hub told us its volume, this connection  // [[epoch ms, tile name], ...], oldest first
     this.frames = [];
     this._char = null;
     this._queue = Promise.resolve();
@@ -75,6 +90,13 @@ export class Train extends EventTarget {
     this._changed();
   }
 
+  /** The train's body colour, which tints its cab. Kept here, not sent to the train. */
+  setColour(colour) {
+    this.colour = TRAIN_COLOURS.includes(colour) ? colour : 'none';
+    this._save({ colour: this.colour });
+    this._changed();
+  }
+
   _save(patch) { this.store.updateTrain(this.key, patch); }
 
   _changed() { this.dispatchEvent(new Event('change')); }
@@ -105,6 +127,8 @@ export class Train extends EventTarget {
     }
     this.state = 'connected';
     this._retry = 0;
+    this.subscribed.clear();
+    this._volumeRead = false;
     this._tracker = new p.TileTracker();
     this._stopWatching();
     this._changed();
@@ -123,7 +147,40 @@ export class Train extends EventTarget {
       p.hubPropertyRequest(p.PROPERTY_PRIMARY_MAC),
       p.hubPropertyRequest(p.PROPERTY_SPEAKER_VOLUME),
     ];
-    for (const f of init) await this._write(f).catch(() => {});
+    // Spaced out: a Bluetooth proxy dropped the end of a burst sent all at once
+    // (the yellow train, 2026-12-13: no speedometer, voltage or volume).
+    const char = this._char;
+    for (const f of init) {
+      if (this._char !== char) return;
+      await this._write(f).catch(() => {});
+      await sleep(SETUP_GAP_MS);
+    }
+    this._confirmSubscriptions(char);
+  }
+
+  // Send again any subscription, or the volume request, the hub hasn't answered.
+  // The hub confirms each subscription with a port input format message.
+  async _confirmSubscriptions(char) {
+    const unconfirmed = () => {
+      const frames = p.SUBSCRIPTIONS
+        .filter(([port, mode]) => !this.subscribed.has(`${port}:${mode}`))
+        .map(([port, mode, delta]) => p.inputFormatSetup(port, mode, delta));
+      if (!this._volumeRead) frames.push(p.hubPropertyRequest(p.PROPERTY_SPEAKER_VOLUME));
+      return frames;
+    };
+    for (let i = 0; i < CONFIRM_RETRIES; i += 1) {
+      await sleep(CONFIRM_MS);
+      const frames = unconfirmed();
+      if (this._char !== char || !frames.length) return;
+      try {
+        for (const f of frames) { await this._write(f); await sleep(SETUP_GAP_MS); }
+      } catch { return; }
+    }
+    await sleep(CONFIRM_MS);
+    const left = unconfirmed();
+    if (this._char === char && left.length) {
+      console.warn(`${this.name}: the train didn't answer ${left.map(p.toHex).join(', ')}; press Reconnect to try again`);
+    }
   }
 
   /** Drop the connection, if any, and connect again now. */
@@ -304,12 +361,17 @@ export class Train extends EventTarget {
           if (mac && mac !== this.hubMac) this._adoptMac(mac);
         } else if (msg.prop === p.PROPERTY_SPEAKER_VOLUME && msg.value.length) {
           this.volume = msg.value[0];
+          this._volumeRead = true;
         }
         break;
       case 'alert':
         this._answered();
         if (msg.alert === p.ALERT_LOW_VOLTAGE) this.lowVoltageAlert = msg.active;
         break;
+      case 'inputFormat':
+        this._answered();
+        this.subscribed.add(`${msg.port}:${msg.mode}`);
+        return;
       case 'value':
         this._answered();
         this._onPortValue(msg);
@@ -329,6 +391,7 @@ export class Train extends EventTarget {
     const after = this.settings;
     this.tiles = after.tiles ?? this.tiles;
     if (this.light === null) this.light = after.light ?? null;
+    if (after.colour) this.colour = after.colour;
   }
 
   _onPortValue(msg) {

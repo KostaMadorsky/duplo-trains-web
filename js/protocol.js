@@ -31,6 +31,7 @@ const MSG_HUB_ATTACHED_IO = 0x04;
 const MSG_GENERIC_ERROR = 0x05;
 const MSG_PORT_INPUT_FORMAT_SETUP = 0x41;
 const MSG_PORT_VALUE = 0x45;
+const MSG_PORT_INPUT_FORMAT = 0x47;
 const MSG_PORT_OUTPUT_COMMAND = 0x81;
 
 export const PROPERTY_BATTERY = 0x06;
@@ -128,7 +129,7 @@ export const fromHex = (text) => Uint8Array.from(text.trim().split(/\s+/).map((b
 
 /**
  * Decode one notification frame from the hub into a plain object with a `type`:
- * battery, property, alert, attached, value, action, error or unknown.
+ * battery, property, alert, attached, value, inputFormat, action, error or unknown.
  */
 export function parse(input) {
   let d = input instanceof Uint8Array ? input : new Uint8Array(input.buffer ?? input);
@@ -151,6 +152,11 @@ export function parse(input) {
     return { type: 'attached', port: d[3], event: d[4], deviceType };
   }
   if (kind === MSG_PORT_VALUE && has(3)) return { type: 'value', port: d[3], raw: d.slice(4) };
+  if (kind === MSG_PORT_INPUT_FORMAT && has(9)) {
+    // The hub's confirmation of a subscription.
+    const delta = (d[5] | (d[6] << 8) | (d[7] << 16) | (d[8] << 24)) >>> 0;
+    return { type: 'inputFormat', port: d[3], mode: d[4], delta, notify: d[9] !== 0 };
+  }
   if (kind === MSG_HUB_ACTION && has(3)) return { type: 'action', action: d[3] };
   if (kind === MSG_GENERIC_ERROR && has(4)) return { type: 'error', command: d[3], code: d[4] };
   return { type: 'unknown', kind, raw: d };

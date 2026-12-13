@@ -8,7 +8,11 @@ Live at **https://duplo-trains.madorsky.net** (GitHub Pages). Try it without a t
 
 It's the browser version of the [duplo_train Home Assistant integration](https://github.com/KostaMadorsky/ha-duplo-train)'s cab card: `js/protocol.js` is a port of `protocol.py`, `js/train.js` of `train.py`, and `js/cab.js` of `duplo-train-card.js`.
 
+**Kept in sync with the integration.** Last synced with `ha-duplo-train` at `12b2653` (2026-12-13): train colour tint, throttle dead zone, spaced connect requests and resending unconfirmed subscriptions. To sync again, diff the integration from that commit (`git diff 12b2653 HEAD -- custom_components/duplo_train/{protocol,train}.py custom_components/duplo_train/frontend/duplo-train-card.js`), port what applies, and update this line.
+
 ![Demo on a laptop](docs/previews/demo-desktop.png)
+
+![Name and colour](docs/previews/name-colour-dialog.png)
 
 ## Browsers
 
@@ -36,12 +40,13 @@ If the train connects but answers nothing within 4 seconds, the cab says so and 
 ## How it works
 
 - **Add a train** opens the browser's Bluetooth chooser (filtered to the LEGO hub service `00001623-…` or LEGO's manufacturer id `0x0397`). Each train gets its own cab; add as many as you like.
-- After connecting it subscribes to the tile reader, motor events, speedometer and voltage, asks for the battery, the low-voltage alert, the hub's permanent address (`0x0D`) and the speaker volume, exactly as the integration does.
+- After connecting it subscribes to the tile reader, motor events, speedometer and voltage, asks for the battery, the low-voltage alert, the hub's permanent address (`0x0D`) and the speaker volume, exactly as the integration does. The requests go out 50 ms apart, and any subscription the hub doesn't confirm (or the volume, if it doesn't answer) is sent again up to three times, 1.5 s apart.
+- **Name and colour:** tap the name plate. The colour (None, Yellow, Green, Red, Blue, Orange, Purple, Pink) tints the cab's roof, number plate and top, like the integration's **Train colour** setting; a train whose name mentions a colour starts with it.
 - A train's settings are stored under its permanent hub address, so they follow it across power cycles and its random Bluetooth addresses.
 - **Stay connected** (on by default) reconnects whenever the train wakes: with `watchAdvertisements()` where the browser has it, otherwise by retrying with backoff while the page is visible. Turn it off to hand the train to the LEGO app or Home Assistant; the train accepts one connection at a time.
 - Chrome remembers the trains it was allowed to use (`navigator.bluetooth.getDevices()`), so they come back on reload. Browsers without it need **Add a train** again after a reload.
 - The screen is kept awake while a train is connected.
-- Writes are queued, since Web Bluetooth allows one GATT operation at a time. The throttle sends at most one speed every 200 ms while dragging, always ending with the latest value.
+- Writes are queued, since Web Bluetooth allows one GATT operation at a time. The throttle sends at most one speed every 200 ms while dragging, always ending with the latest value. As in the HA card, the first 10 % of the lever's travel either side of the centre is a dead zone that means stop (let go there, it springs back to the centre); past it the travel covers 5 to 100 %, and ▲/▼ step 5 %.
 - Custom sound upload is left out: through the Home Assistant integration it could leave a train in update mode until the LEGO app repaired it.
 
 `window.duploTrains` in the console holds the trains; each has `frames`, the last 200 frames in both directions.

@@ -122,9 +122,9 @@ async function start() {
     document.body.classList.add('demo');
     const { demoDevices } = await import('./demo.js');
     const devices = demoDevices();
-    store.updateTrain('mac:40:F3:B0:1A:D8:F6', { name: 'Yellow train', light: 'white',
+    store.updateTrain('mac:40:F3:B0:1A:D8:F6', { name: 'Yellow train', colour: 'yellow', light: 'white',
       tiles: [[Date.now() - 600000, 'house'], [Date.now() - 420000, 'tree'], [Date.now() - 300000, 'star'], [Date.now() - 95000, 'water'], [Date.now() - 12000, 'lightning']] });
-    store.updateTrain('mac:40:15:17:43:70:EB', { name: 'Red train', battery: 31 });
+    store.updateTrain('mac:40:15:17:43:70:EB', { name: 'Red train', colour: 'red', battery: 31 });
     store.data.macs['demo-yellow'] = '40:F3:B0:1A:D8:F6';
     store.data.macs['demo-red'] = '40:15:17:43:70:EB';
     for (const d of devices) addTrain(d);

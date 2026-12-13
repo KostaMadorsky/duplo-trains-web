@@ -27,6 +27,7 @@ class FakeHub {
     this.power = 0;
     this.speed = 0;
     this.asleep = !!startAsleep;
+    this.dropFirst = true;
   }
 
   send(hex) { setTimeout(() => this.device.gatt.connected && this.char.emit(hex), 20); }
@@ -38,17 +39,26 @@ class FakeHub {
     else if (hex === p.toHex(p.hubPropertyRequest(p.PROPERTY_SPEAKER_VOLUME))) this.send(`06 00 01 12 06 ${byte(this.volume)}`);
     else if (hex === p.toHex(p.lowVoltageAlertRequest())) this.send('06 00 03 01 04 00');
     else if (f[2] === 0x01 && f[3] === p.PROPERTY_SPEAKER_VOLUME && f[4] === 0x01) this.volume = f[5];
-    else if (f[2] === 0x41 && f[3] === p.PORT_VOLTAGE) this.send('06 00 45 35 1c 12');
+    else if (f[2] === 0x41 && this.dropFirst) {
+      // Like a proxy losing a write: the first subscription goes unanswered once.
+      this.dropFirst = false;
+    }
+    else if (f[2] === 0x41 && f[3] === p.PORT_VOLTAGE) { this.confirm(f); this.send('06 00 45 35 1c 12'); }
     else if (f[2] === 0x41 && f[3] === p.PORT_MULTI) {
+      this.confirm(f);
       this.motorReport();
       this.send(`08 00 45 34 02 a0 ${byte(this.star)} 00`);
     }
+    else if (f[2] === 0x41) this.confirm(f);
     else if (f[2] === 0x81 && f[3] === p.PORT_MOTOR) this.drive((f[7] << 24) >> 24);
     else if (f[2] === 0x81 && f[3] === p.PORT_MULTI && f[7] === 0x06) {
       this.star = f[9];
       this.send(`08 00 45 34 02 a0 ${byte(this.star)} 00`);
     }
   }
+
+  // The hub confirms a subscription by echoing it as a port input format message.
+  confirm(f) { this.send(`0a 00 47 ${p.toHex(f.subarray(3))}`); }
 
   motorReport() {
     const v = this.power + 100;

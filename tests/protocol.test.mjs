@@ -84,6 +84,13 @@ test('events on the multi port', () => {
   assert.equal(p.starTileEvent(h('01 a0 64 00')), null);
 });
 
+test('subscription confirmations', () => {
+  assert.deepEqual(p.parse(h('0a 00 47 36 00 01 00 00 00 01')),
+    { type: 'inputFormat', port: 0x36, mode: 0, delta: 1, notify: true });
+  assert.deepEqual(p.parse(h('0a 00 47 35 00 14 00 00 00 01')),
+    { type: 'inputFormat', port: 0x35, mode: 0, delta: 20, notify: true });
+});
+
 test('two-byte length frames', () => {
   assert.deepEqual(p.parse(h('86 00 00 01 06 06 4e')), { type: 'battery', percent: 78 });
 });
