@@ -102,6 +102,7 @@ async function forgetTrain(train) {
 
 async function pickTrain() {
   say('');
+  let train = null;
   try {
     const device = await navigator.bluetooth.requestDevice({
       filters: [
@@ -118,10 +119,12 @@ async function pickTrain() {
       if (!known.connected) await known.reconnect();
       return;
     }
-    const train = addTrain(device, { connect: false });
+    train = addTrain(device, { connect: false });
     await train.reconnect();
   } catch (err) {
     if (err?.name === 'NotFoundError') return; // the picker was closed
+    // The train's cab walks through pairing; point at it rather than repeat it here.
+    if (train?.pairingFailed) { highlight(train); return; }
     const why = describe(err);
     say(`Couldn't connect: ${/[.?!]$/.test(why) ? why : `${why}.`}`, true);
   }

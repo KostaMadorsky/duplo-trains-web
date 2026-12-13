@@ -27,11 +27,15 @@ Web Bluetooth needs a secure page: `https://`, or `http://localhost` while devel
 
 ## Pairing
 
-The hub ignores every command until the Bluetooth link is **bonded** (the integration calls `pair()` after each connection). Web Bluetooth has no pairing call, so the device must already be paired at the OS level:
+The hub ignores every command until the Bluetooth link is **bonded** (the integration calls `pair()` after each connection). Web Bluetooth has no pairing call, but the browser pairs by itself while connecting when the train asks for it: on Windows, Chrome came back from an unpaired train with *Authentication failed* (2026-12-13), which is the browser's own pairing attempt failing. So the site pairs through the browser first:
 
-- **Windows:** Settings → Bluetooth & devices → Add device → Bluetooth, train awake, choose *DUPLO Train*.
-- **Android:** Settings → Connected devices → Pair new device, train awake.
-- A device that has run the LEGO DUPLO app is normally paired already.
+- A refused pairing makes the cab ask to pair, with a **Pair** button: keep the train awake, press Pair and accept any pairing prompt the system shows. The page doesn't retry by itself after a refused pairing, since that can't help.
+- After a second refusal it points to pairing in the system's Bluetooth settings, then Pair:
+  - **Windows:** Settings → Bluetooth & devices → Add device → Bluetooth, train awake, choose *DUPLO Train*.
+  - **Android:** Settings → Connected devices → Pair new device, train awake.
+- A device that has run the LEGO DUPLO app is normally paired already. A pairing the train no longer accepts (likely after the LEGO app repaired the trains on 2026-12-13) has to be removed from the system's Bluetooth settings before pairing again.
+
+Whether the browser's own pairing succeeds on a real train hasn't been confirmed yet.
 
 The bond survives the train's changing addresses: a capture of the LEGO app (Android, 2026-12-12) shows the phone starting encryption with its stored key on every connection and never pairing again, and this PC's bond with a train made on 2026-12-13 still lists it under its identity address.
 

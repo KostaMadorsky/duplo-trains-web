@@ -143,12 +143,15 @@ export class Train extends EventTarget {
       this.error = describe(err);
       // Retrying can't fix a pairing the train refuses: wait for Connect after it's paired again.
       this.pairingFailed = /^Pairing failed/.test(this.error);
+      // Pairing tries in a row that failed, to suggest pairing by hand after a second one.
+      if (this.pairingFailed) this.pairFailures = (this.pairFailures || 0) + 1;
       try { this.device.gatt.disconnect(); } catch { /* already gone */ }
       this._changed();
       this._scheduleRetry();
       throw err;
     }
     this.state = 'connected';
+    this.pairFailures = 0;
     this._retry = 0;
     this.subscribed.clear();
     this._volumeRead = false;

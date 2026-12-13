@@ -215,7 +215,7 @@ const STYLE = `
     font-size: 13px; line-height: 1.35; height: 74px; box-sizing: border-box; overflow: hidden; }
   .asleep .reconnect { flex: none; }
   .card { container-type: inline-size; }
-  @container (max-width: 440px) { .asleep .reconnect { width: 36px; padding: 0; } .asleep .reconnect span { display: none; } }
+  @container (max-width: 440px) { .asleep .reconnect:not(.pair) { width: 36px; padding: 0; } .asleep .reconnect:not(.pair) span { display: none; } .asleep .reconnect.pair { width: 88px; } }
   .asleep .reconnect.away { visibility: hidden; }
   .asleep.ok { color: #9fe6b0; }
   .asleep a { color: inherit; }
@@ -552,6 +552,12 @@ export class DuploCab extends HTMLElement {
     } else if (connected && this._error) banner = this._error;
     else if (t.needsPick) {
       banner = 'Wake the train, press Connect and choose DUPLO Train. The browser asks again after the page is reloaded.';
+    } else if (!connected && t.pairingFailed) {
+      // Chrome pairs by itself while connecting; it needs the train awake and, on some
+      // devices, a yes to the system's pairing prompt. Pairing by hand is the fallback.
+      banner = t.pairFailures > 1
+        ? 'Still not paired. Pair it in Bluetooth settings (see Help), then press Pair.'
+        : 'Not paired yet. Keep the train awake, press Pair and accept any pairing prompt.';
     } else if (!connected && !t.keepConnected) banner = 'Let go: the LEGO app or Home Assistant can use the train now.';
     else if (!connected) {
       const wake = 'Press the button on the bottom of the train to wake it.';
@@ -563,7 +569,8 @@ export class DuploCab extends HTMLElement {
     el.asleep.classList.toggle('ok', ok);
     el.asleepText.textContent = banner;
     el.bannerReconnect.classList.toggle('away', ok);
-    el.bannerReconnect.querySelector('span').textContent = connected ? 'RECONNECT' : 'CONNECT';
+    el.bannerReconnect.querySelector('span').textContent = connected ? 'RECONNECT' : t.pairingFailed ? 'PAIR' : 'CONNECT';
+    el.bannerReconnect.classList.toggle('pair', !connected && !!t.pairingFailed);
     if (connected) this._error = null;
 
     const speed = t.motor ?? t.speedSetpoint ?? 0;
