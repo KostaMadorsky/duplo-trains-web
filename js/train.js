@@ -25,6 +25,23 @@ export function colourFromName(name) {
   return TRAIN_COLOURS.find((c) => c !== 'none' && lower.includes(c)) ?? 'none';
 }
 
+/**
+ * Stands in for a train this browser has added before but can't reach yet:
+ * Chrome doesn't hand a page its Bluetooth devices back after a reload (unless
+ * an experimental flag is on), so the train has to be picked again. Its cab
+ * still shows the saved name, colour, tiles and battery.
+ */
+export class SavedDevice extends EventTarget {
+  constructor(mac) {
+    super();
+    this.id = `saved:${mac}`;
+    this.mac = mac;
+    this.name = 'DUPLO Train';
+    this.saved = true;
+    this.gatt = { connected: false, disconnect() {} };
+  }
+}
+
 export class Train extends EventTarget {
   /**
    * @param {BluetoothDevice} device
@@ -34,7 +51,7 @@ export class Train extends EventTarget {
     super();
     this.device = device;
     this.store = store;
-    this.hubMac = store.macFor(device.id);
+    this.hubMac = device.saved ? device.mac : store.macFor(device.id);
     const saved = this.settings;
     this.keepConnected = saved.keepConnected ?? true;
     this.state = 'idle';            // idle, connecting, connected
@@ -73,6 +90,9 @@ export class Train extends EventTarget {
   get name() { return this.settings.name || this.device.name || 'DUPLO Train'; }
   get connected() { return this.state === 'connected'; }
 
+  /** A saved train that has to be picked in the browser's chooser again. */
+  get needsPick() { return !!this.device.saved; }
+
   get moving() {
     if (this.motor !== null) return this.motor !== 0;
     if (this.measuredSpeed !== null) return this.measuredSpeed !== 0;
@@ -104,7 +124,8 @@ export class Train extends EventTarget {
   // Connection ------------------------------------------------------------
 
   async connect() {
-    if (this.state !== 'idle') return;
+    // Only a click can open the chooser, so a saved train waits for one (reconnect).
+    if (this.state !== 'idle' || this.needsPick) return;
     clearTimeout(this._retryTimer);
     this.state = 'connecting';
     this.error = null;
@@ -120,12 +141,17 @@ export class Train extends EventTarget {
     } catch (err) {
       this.state = 'idle';
       this.error = describe(err);
+      // Retrying can't fix a pairing the train refuses: wait for Connect after it's paired again.
+      this.pairingFailed = /^Pairing failed/.test(this.error);
+      // Pairing tries in a row that failed, to suggest pairing by hand after a second one.
+      if (this.pairingFailed) this.pairFailures = (this.pairFailures || 0) + 1;
       try { this.device.gatt.disconnect(); } catch { /* already gone */ }
       this._changed();
       this._scheduleRetry();
       throw err;
     }
     this.state = 'connected';
+    this.pairFailures = 0;
     this._retry = 0;
     this.subscribed.clear();
     this._volumeRead = false;
@@ -186,6 +212,11 @@ export class Train extends EventTarget {
   /** Drop the connection, if any, and connect again now. */
   async reconnect() {
     this._setKeep(true);
+    this.pairingFailed = false;
+    if (this.needsPick) {
+      this.dispatchEvent(new Event('pick', { bubbles: false }));
+      return;
+    }
     this._dropLink();
     this.state = 'idle';
     this._retry = 0;
@@ -235,6 +266,7 @@ export class Train extends EventTarget {
   // While the train sleeps, wait for it to advertise again where the browser
   // can tell us (Chrome's watchAdvertisements); otherwise retry with backoff.
   async _scheduleRetry() {
+    if (this.needsPick || this.pairingFailed) return;
     if (!this.keepConnected || this.state !== 'idle' || this._disposed) return;
     if (this.device.watchAdvertisements && !this._noWatch) {
       if (this._watching) return;
@@ -261,7 +293,7 @@ export class Train extends EventTarget {
   }
 
   _advertised() {
-    if (this.keepConnected && this.state === 'idle') this.connect().catch(() => {});
+    if (this.keepConnected && this.state === 'idle' && !this.pairingFailed) this.connect().catch(() => {});
   }
 
   _stopWatching() {
@@ -392,6 +424,10 @@ export class Train extends EventTarget {
     this.tiles = after.tiles ?? this.tiles;
     if (this.light === null) this.light = after.light ?? null;
     if (after.colour) this.colour = after.colour;
+    // Shown again after a reload, until it's removed from the page.
+    this.store.updateTrain(this.key, { added: true });
+    // The page checks whether this train is already here under another device id.
+    this.dispatchEvent(new Event('identified'));
   }
 
   _onPortValue(msg) {
@@ -424,11 +460,15 @@ export class Train extends EventTarget {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function describe(err) {
+export function describe(err) {
   const text = (err?.message || String(err)).replace(/\.+$/, '');
   if (/range|unreachable|Connection attempt failed|timed? ?out|not found/i.test(text)) {
     return 'The train is asleep or out of range';
   }
-  if (/disconnected/i.test(text)) return 'The train dropped the connection';
+  // A pairing the train no longer accepts, e.g. after the LEGO app updated or repaired it.
+  if (/authenticat|pair|encrypt|insufficient/i.test(text)) {
+    return "Pairing failed. Remove DUPLO Train in this device's Bluetooth settings, pair it again, then press Connect";
+  }
+  if (/disconnected/i.test(text)) return 'The train dropped the connection. Is Home Assistant or the LEGO app using it?';
   return text;
 }

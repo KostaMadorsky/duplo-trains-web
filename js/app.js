@@ -3,7 +3,7 @@
 
 import { SERVICE_UUID, LEGO_MANUFACTURER_ID } from './protocol.js';
 import { Store } from './store.js';
-import { Train } from './train.js';
+import { Train, SavedDevice, describe } from './train.js';
 import './cab.js';
 
 const params = new URLSearchParams(location.search);
@@ -40,27 +40,69 @@ function addTrain(device, { connect = true } = {}) {
     train = new Train(device, store);
     trains.set(device.id, train);
     train.addEventListener('change', keepAwake);
+    train.addEventListener('identified', () => mergeDuplicate(train));
+    train.addEventListener('pick', () => pickTrain());
     const cab = document.createElement('duplo-cab');
     cab.dataset.id = device.id;
     cab.train = train;
     cabs.append(cab);
   }
   refresh();
+  if (train.hubMac) mergeDuplicate(train);
   if (connect && train.keepConnected) train.connect().catch(() => {});
   return train;
+}
+
+const cabFor = (train) => cabs.querySelector(`duplo-cab[data-id="${CSS.escape(train.id)}"]`);
+
+// Points at a train's cab: scrolls to it and makes it glow for a moment.
+function highlight(train) {
+  const cab = cabFor(train);
+  if (!cab) return;
+  cab.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  cab.classList.remove('flash');
+  void cab.offsetWidth; // restart the animation
+  cab.classList.add('flash');
+}
+
+const OTHER_TRAIN_HINT = 'To add another train, wake it, turn off Home Assistant control for it and close the LEGO app, '
+  + "then press Add a train again. A train that's already connected may still be listed: pick the other DUPLO Train.";
+
+// The same train can come back under a new browser device id (a browser that
+// forgot it, or a train it couldn't recognise). Once it says who it is, keep
+// one cab for it: the one that's connected.
+function mergeDuplicate(train) {
+  if (!trains.has(train.id)) return;
+  const twin = [...trains.values()].find((t) => t !== train && t.hubMac && t.hubMac === train.hubMac);
+  if (!twin) return;
+  // Keep a train the browser can reach over a saved one, and a connected one over the other.
+  const rank = (t) => (t.needsPick ? 0 : 2) + (t.connected ? 1 : 0);
+  const [keep, drop] = rank(train) >= rank(twin) ? [train, twin] : [twin, train];
+  const keepCab = cabFor(keep), dropCab = cabFor(drop);
+  if (keepCab && dropCab) dropCab.before(keepCab); // the train keeps its place on the page
+  drop.dispose();
+  trains.delete(drop.id);
+  dropCab?.remove();
+  refresh();
+  // A saved train being picked again is what's expected; a real duplicate gets explained.
+  if (!drop.needsPick) {
+    say(`That's ${keep.name}, which was already here. ${OTHER_TRAIN_HINT}`);
+    highlight(keep);
+  }
 }
 
 async function forgetTrain(train) {
   train.dispose();
   trains.delete(train.id);
   cabs.querySelector(`duplo-cab[data-id="${CSS.escape(train.id)}"]`)?.remove();
-  store.forget(train.id);
+  store.forget(train.id, train.hubMac);
   try { await train.device.forget?.(); } catch { /* not supported */ }
   refresh();
 }
 
 async function pickTrain() {
   say('');
+  let train = null;
   try {
     const device = await navigator.bluetooth.requestDevice({
       filters: [
@@ -69,11 +111,22 @@ async function pickTrain() {
       ],
       optionalServices: [SERVICE_UUID],
     });
-    const train = addTrain(device, { connect: false });
+    const known = trains.get(device.id);
+    if (known) {
+      // The chooser can't hide or label the trains already here, so say which one this is.
+      say(`That's ${known.name}, which is already here${known.connected ? ' and connected' : ''}. ${OTHER_TRAIN_HINT}`);
+      highlight(known);
+      if (!known.connected) await known.reconnect();
+      return;
+    }
+    train = addTrain(device, { connect: false });
     await train.reconnect();
   } catch (err) {
     if (err?.name === 'NotFoundError') return; // the picker was closed
-    say(`Couldn't connect: ${err?.message || err}`, true);
+    // The train's cab walks through pairing; point at it rather than repeat it here.
+    if (train?.pairingFailed) { highlight(train); return; }
+    const why = describe(err);
+    say(`Couldn't connect: ${/[.?!]$/.test(why) ? why : `${why}.`}`, true);
   }
 }
 
@@ -132,11 +185,15 @@ async function start() {
     if (params.get('demo') === 'driving') {
       setTimeout(() => trains.get('demo-yellow')?.setSpeed(45), 1200);
     }
-  } else if (navigator.bluetooth?.getDevices) {
-    // Trains this browser was allowed to use before (Chrome keeps the permission).
-    try {
-      for (const device of await navigator.bluetooth.getDevices()) addTrain(device);
-    } catch { /* not allowed */ }
+  } else {
+    // The trains added before, with what was saved for them. Chrome needs each one
+    // picked again after a reload, unless it gives the devices back (getDevices).
+    for (const mac of store.addedMacs()) addTrain(new SavedDevice(mac), { connect: false });
+    if (navigator.bluetooth?.getDevices) {
+      try {
+        for (const device of await navigator.bluetooth.getDevices()) addTrain(device);
+      } catch { /* not allowed */ }
+    }
   }
   refresh();
 

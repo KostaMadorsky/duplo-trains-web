@@ -118,3 +118,18 @@ test('store moves settings to the hub address', () => {
   const again = new Store(storage);
   assert.equal(again.train('mac:AA').name, 'Yellow');
 });
+
+test('store remembers which trains are on the page', () => {
+  const m = new Map();
+  const storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  // Saved by version 1, which didn't mark trains as added.
+  m.set('duplo-trains.v1', JSON.stringify({ trains: { 'mac:AA': { name: 'Yellow', tiles: [[1, 'star']] }, 'id:x': {} }, macs: {} }));
+  const s = new Store(storage);
+  assert.deepEqual(s.addedMacs(), ['AA']);
+  s.updateTrain('mac:BB', { name: 'Red', added: true });
+  assert.deepEqual(s.addedMacs().sort(), ['AA', 'BB']);
+  s.forget('dev1', 'AA');
+  const again = new Store(storage);
+  assert.deepEqual(again.addedMacs(), ['BB']);
+  assert.equal(again.train('mac:AA').name, 'Yellow'); // kept for next time
+});

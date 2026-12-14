@@ -27,11 +27,15 @@ Web Bluetooth needs a secure page: `https://`, or `http://localhost` while devel
 
 ## Pairing
 
-The hub ignores every command until the Bluetooth link is **bonded** (the integration calls `pair()` after each connection). Web Bluetooth has no pairing call, so the device must already be paired at the OS level:
+The hub ignores every command until the Bluetooth link is **bonded** (the integration calls `pair()` after each connection). Web Bluetooth has no pairing call, but the browser pairs by itself while connecting when the train asks for it: on Windows, Chrome came back from an unpaired train with *Authentication failed* (2026-12-13), which is the browser's own pairing attempt failing. So the site pairs through the browser first:
 
-- **Windows:** Settings → Bluetooth & devices → Add device → Bluetooth, train awake, choose *DUPLO Train*.
-- **Android:** Settings → Connected devices → Pair new device, train awake.
-- A device that has run the LEGO DUPLO app is normally paired already.
+- A refused pairing makes the cab ask to pair, with a **Pair** button: keep the train awake, press Pair and accept any pairing prompt the system shows. The page doesn't retry by itself after a refused pairing, since that can't help.
+- After a second refusal it points to pairing in the system's Bluetooth settings, then Pair:
+  - **Windows:** Settings → Bluetooth & devices → Add device → Bluetooth, train awake, choose *DUPLO Train*.
+  - **Android:** Settings → Connected devices → Pair new device, train awake.
+- A device that has run the LEGO DUPLO app is normally paired already. A pairing the train no longer accepts (likely after the LEGO app repaired the trains on 2026-12-13) has to be removed from the system's Bluetooth settings before pairing again.
+
+**On Windows the browser's own pairing is unreliable with these trains.** Windows' device log on 2026-12-13 shows: one train paired since 2026-12-12 (from the integration work) and connecting through the browser; a second train connecting at first with no pairing at all; after the old pairing was removed, Chrome's own pairing succeeding once (17:15) and then failing repeatedly with *Authentication failed* (the train chirps on each attempt); and pairing once in Windows (Add device) making both trains connect straight away. So on Windows the cab says to pair in Windows first. A guess, not confirmed: a train with no stored pairing may accept an unpaired connection, and demand pairing once it holds one. Other platforms are untested.
 
 The bond survives the train's changing addresses: a capture of the LEGO app (Android, 2026-12-12) shows the phone starting encryption with its stored key on every connection and never pairing again, and this PC's bond with a train made on 2026-12-13 still lists it under its identity address.
 
@@ -40,11 +44,12 @@ If the train connects but answers nothing within 4 seconds, the cab says so and 
 ## How it works
 
 - **Add a train** opens the browser's Bluetooth chooser (filtered to the LEGO hub service `00001623-…` or LEGO's manufacturer id `0x0397`). Each train gets its own cab; add as many as you like.
+- Chrome's chooser can't hide or label trains that are already added (every train is *DUPLO Train* with the same advertisement, and `exclusionFilters` can't match one device). So picking a train that's already here doesn't add it again: the page says which train it is, highlights its cab and explains how to get the other one listed. If a train comes back under a new browser device id, the two cabs merge once it reports its hub address.
 - After connecting it subscribes to the tile reader, motor events, speedometer and voltage, asks for the battery, the low-voltage alert, the hub's permanent address (`0x0D`) and the speaker volume, exactly as the integration does. The requests go out 50 ms apart, and any subscription the hub doesn't confirm (or the volume, if it doesn't answer) is sent again up to three times, 1.5 s apart.
 - **Name and colour:** tap the name plate. The colour (None, Yellow, Green, Red, Blue, Orange, Purple, Pink) tints the cab's roof, number plate and top, like the integration's **Train colour** setting; a train whose name mentions a colour starts with it.
 - A train's settings are stored under its permanent hub address, so they follow it across power cycles and its random Bluetooth addresses.
 - **Stay connected** (on by default) reconnects whenever the train wakes: with `watchAdvertisements()` where the browser has it, otherwise by retrying with backoff while the page is visible. Turn it off to hand the train to the LEGO app or Home Assistant; the train accepts one connection at a time.
-- Chrome remembers the trains it was allowed to use (`navigator.bluetooth.getDevices()`), so they come back on reload. Browsers without it need **Add a train** again after a reload.
+- **After a reload** every train that was on the page comes back with its saved name, colour, tiles and battery, and a **Connect** button. Chrome doesn't give a page its Bluetooth devices back after a reload (`getDevices()` needs an experimental flag), so the train has to be picked in the chooser again; it then takes its own cab's place, whichever cab's Connect was pressed. Where `getDevices()` works, the trains reconnect by themselves. Removing a train (the bin) takes it off the page but keeps its name, colour and tiles for when it's added again.
 - The screen is kept awake while a train is connected.
 - Writes are queued, since Web Bluetooth allows one GATT operation at a time. The throttle sends at most one speed every 200 ms while dragging, always ending with the latest value. As in the HA card, the first 10 % of the lever's travel either side of the centre is a dead zone that means stop (let go there, it springs back to the centre); past it the travel covers 5 to 100 %, and ▲/▼ step 5 %.
 - Custom sound upload is left out: through the Home Assistant integration it could leave a train in update mode until the LEGO app repaired it.

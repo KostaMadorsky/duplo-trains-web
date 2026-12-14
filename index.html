@@ -29,7 +29,9 @@
     main { max-width: 1180px; margin: 0 auto; padding: 0 16px 24px; }
     #cabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 18px; align-items: start; }
     #cabs[hidden] { display: none; }
-    duplo-cab { max-width: 620px; width: 100%; justify-self: center; }
+    duplo-cab { max-width: 620px; width: 100%; justify-self: center; border-radius: 18px; }
+    duplo-cab.flash { animation: flash 1.6s ease-out; }
+    @keyframes flash { 0%, 40% { box-shadow: 0 0 0 4px #ffd84a, 0 0 28px rgba(255,216,74,.6); } 100% { box-shadow: 0 0 0 4px rgba(255,216,74,0); } }
     .notice, #message { max-width: 760px; margin: 0 auto 16px; padding: 12px 16px; border-radius: 12px; background: #2a2f37; color: #ffd84a; }
     #message.error { color: #ff8a80; }
     [hidden] { display: none !important; }
@@ -67,7 +69,7 @@
     <section id="empty" hidden>
       <img src="icons/icon-512.png" alt="">
       <h2>Drive your DUPLO train</h2>
-      <p>Switch the train on or press the button on top to wake it, then add it. Your browser asks which train to use.</p>
+      <p>Switch the train on or press the button on the bottom of the train to wake it, then add it. Your browser asks which train to use.</p>
       <button class="add">Add a train</button>
       <p class="demo-link">No train nearby? <a href="?demo">Try the demo</a>.</p>
     </section>
@@ -85,20 +87,24 @@
         <li>Firefox can’t use Bluetooth.</li>
         <li>Mac, iPhone and iPad haven't been tried with these trains yet: they can't be paired by hand (see below), so they may not work.</li>
       </ul>
-      <h3>Pair the train once</h3>
-      <p>The train ignores commands until it has been <b>paired</b> with the phone, tablet or computer. If its cab says it isn't answering, pair it in the device's Bluetooth settings first:</p>
+      <h3>Pairing</h3>
+      <p>The train ignores commands until it has been <b>paired</b> with the phone, tablet or computer. The browser pairs while connecting. If a train's cab asks to pair, keep the train awake, press <b>Pair</b> and accept the pairing prompt if your device shows one. Pairing is kept when the train is switched off and on, and a device that has driven the train with the LEGO DUPLO app is usually paired already.</p>
+      <p>On <b>Windows</b> the browser's own pairing is unreliable with these trains, so pair each train once in Windows first. Elsewhere, if pairing still fails, pair the train once in the device's Bluetooth settings, then press Pair:</p>
       <ul>
         <li><b>Android:</b> Settings → Connected devices → Pair new device, with the train awake. Choose <i>DUPLO Train</i>.</li>
         <li><b>Windows:</b> Settings → Bluetooth &amp; devices → Add device → Bluetooth, with the train awake. Choose <i>DUPLO Train</i>.</li>
       </ul>
-      <p>A device that has driven the train with the LEGO DUPLO app is usually already paired. Pairing is kept when the train is switched off and on.</p>
+      <p>A pairing can stop working, for example after the LEGO app updates or repairs the train. Remove <i>DUPLO Train</i> from the device's Bluetooth settings, then pair again.</p>
+      <h3>Adding another train</h3>
+      <p>When you add a second train, the browser's list can't tell the trains apart: both are called <i>DUPLO Train</i>, and one you've already added may still be listed. Wake the new train first; if you pick one that's already here, the page tells you which it is and highlights its cab.</p>
       <h3>One connection at a time</h3>
       <p>The train talks to one app at a time. To use the LEGO app or Home Assistant, turn off <b>Stay connected</b> in its cab or close this page. While another app holds the train, this page can't find it.</p>
       <h3>While driving</h3>
       <ul>
         <li>The big number on the dial is the power the motor is given. SPEED below it is how fast the wheels actually turn.</li>
         <li>The train reads its action tiles only while moving, and runs each tile's routine by itself.</li>
-        <li>The train goes to sleep after a while standing still. The page connects again when you wake it.</li>
+        <li>The train goes to sleep after a while standing still. Wake it with the button on its bottom; the page connects again.</li>
+        <li>After you reload the page, press <b>Connect</b> on each train: the browser forgets which trains the page may use. To have Chrome reconnect by itself, turn on <code>chrome://flags/#enable-web-bluetooth-new-permissions-backend</code> (an experimental Chrome setting) and restart Chrome.</li>
         <li>Tap the train's name to rename it or choose its colour, which tints its cab. Names, colours, the last tiles and the battery reading stay in this browser only.</li>
         <li>Near the middle the throttle has a small stop zone, so a brush of the lever doesn't jerk the train.</li>
       </ul>

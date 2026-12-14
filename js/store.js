@@ -10,14 +10,20 @@ const KEY = 'duplo-trains.v1';
 export class Store {
   constructor(storage = globalThis.localStorage) {
     this.storage = storage;
-    this.data = { trains: {}, macs: {} };
+    this.data = { version: 2, trains: {}, macs: {} };
     try {
       const saved = JSON.parse(storage?.getItem(KEY) || 'null');
       if (saved && typeof saved === 'object') {
         this.data.trains = saved.trains || {};
         this.data.macs = saved.macs || {};
+        // Version 1 didn't record which trains were on the page: every train it
+        // knew by its hub address had been added, so show those again.
+        if (!saved.version) {
+          for (const [key, t] of Object.entries(this.data.trains)) if (key.startsWith('mac:')) t.added = true;
+        }
       }
     } catch { /* start fresh */ }
+    this.data.version = 2;
   }
 
   _flush() {
@@ -47,9 +53,18 @@ export class Store {
     this._flush();
   }
 
-  forget(deviceId) {
+  /** Hub addresses of the trains on the page, to show again after a reload. */
+  addedMacs() {
+    return Object.entries(this.data.trains)
+      .filter(([key, t]) => key.startsWith('mac:') && t.added)
+      .map(([key]) => key.slice(4));
+  }
+
+  /** Take a train off the page. Its name, colour and tiles are kept for next time. */
+  forget(deviceId, mac) {
     delete this.data.trains[`id:${deviceId}`];
     delete this.data.macs[deviceId];
+    if (mac && this.data.trains[`mac:${mac}`]) delete this.data.trains[`mac:${mac}`].added;
     this._flush();
   }
 
